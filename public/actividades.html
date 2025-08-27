@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Catálogo de Actividades</title>
+    <link rel="stylesheet" href="styles.css">
+
+
+</head>
+<body>
+<header>
+    <nav>
+        <ul>
+            <li><a href="main.html">INICIO</a></li>
+            <li><a href="#">CATÁLOGOS</a>
+                <ul class="dropdown">
+                    <li><a href="usuarios.html">Usuarios</a></li>
+                    <li><a href="tipo_usuario.html">Tipos de Usuarios</a></li>
+                    <li><a href="evento.html">Eventos</a></li>
+                    <li><a href="sala.html">Salas</a></li>
+                    <li><a href="conferencia.html">Conferencias</a></li>
+                    <li><a href="expositores.html">Expositores</a></li>
+                    <li><a href="actividades.html">Actividades</a></li>
+                </ul>
+            </li>
+            <li><a href="#">MOVIMIENTOS</a>
+                <ul class="dropdown">
+                    <li><a href="boleto.html">Boletos</a></li>
+                    <li><a href="vistas_stand.html">Vistas Stand</a></li>
+                    <li><a href="asistencias.html">Asistencias</a></li>
+                </ul>
+            </li>
+            <li><a href="#">REPORTES</a>
+                <ul class="dropdown">
+                    <li><a href="asistencia_sala.html">Asistencia por sala</a></li>
+                    <li><a href="ranking_expositores.html">Ranking expositores</a></li>
+                    <li><a href="tiempo_conferencias.html">Tiempo en conferencias</a></li>
+                    <li><a href="participacion_conferencias.html">Participación</a></li>
+                    <li><a href="boletos_vendidos.html">Boletos vendidos</a></li>
+                </ul>
+            </li>
+        </ul>
+    </nav>
+    <div class="user-container">
+        <span id="welcome"></span>
+        <button id="logoutBtnNav">Cerrar sesión</button>
+    </div>
+</header>
+
+<main class="form-container">
+    <h1 class="form-title">Catálogo: Actividades</h1>
+
+    <div class="tabs">
+        <a id="tab-registro" class="tab-link active">Registro</a>
+        <a id="tab-consulta" class="tab-link">Consulta</a>
+    </div>
+
+    <div id="content-registro" class="tab-content active">
+        <form id="form-actividad">
+            <div class="form-group">
+                <label for="nombre" class="required-field">Nombre de la actividad</label>
+                <input type="text" id="nombre" placeholder="Nombre de la actividad" required>
+            </div>
+            <div class="form-group">
+                <label for="descripcion" class="required-field">Descripción</label>
+                <input type="text" id="descripcion" placeholder="Descripción de la actividad" required>
+            </div>
+
+            <div class="form-group">
+                <label for="id_usuario" class="required-field">Usuario (Staff)</label>
+                <select id="id_usuario" required>
+                    <option value="">Cargando usuarios...</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="id_sala" class="required-field">Sala</label>
+                <select id="id_sala" required>
+                    <option value="">Cargando salas...</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="fecha_hora_inicio" class="required-field">Fecha inicio</label>
+                <input type="datetime-local" id="fecha_hora_inicio" required>
+            </div>
+
+            <div class="form-group">
+                <label for="fecha_hora_fin" class="required-field">Fecha final</label>
+                <input type="datetime-local" id="fecha_hora_fin" required>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit">Guardar Actividad</button>
+            </div>
+        </form>
+    </div>
+
+    <div id="content-consulta" class="tab-content">
+        <div class="form-actions">
+            <button id="btn-consultar">Consultar Actividades</button>
+            <button id="btn-ocultar" class="secondary" style="display:none;">Ocultar Lista</button>
+        </div>
+
+        <table class="consulta-table" id="tabla-actividades" style="display:none;">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Nombre actividad</th>
+                    <th>Descripción</th>
+                    <th>Usuario</th>
+                    <th>Sala</th>
+                    <th>Fecha inicio</th>
+                    <th>Fecha final</th>
+                </tr>
+            </thead>
+            <tbody id="tbody-actividades"></tbody>
+        </table>
+        <div id="pagination-container" class="pagination" style="display: none;">
+            <button id="prev-page">Anterior</button>
+            <span id="page-info"></span>
+        <button id="next-page">Siguiente</button>
+</div>
+    </div>
+
+    <script>
+        const form = document.getElementById('form-actividad');
+        const btnConsultar = document.getElementById('btn-consultar');
+        const tabla = document.getElementById('tabla-actividades');
+        const tbody = document.getElementById('tbody-actividades');
+        const selectSala = document.getElementById('id_sala');
+        const selectUsuario = document.getElementById('id_usuario');
+        const btnOcultar = document.getElementById('btn-ocultar');
+
+        // Variables para la paginación
+        const paginationContainer = document.getElementById('pagination-container');
+        const prevButton = document.getElementById('prev-page');
+        const nextButton = document.getElementById('next-page');
+        const pageInfo = document.getElementById('page-info');
+
+        const ITEMS_PER_PAGE = 5;
+        let currentPage = 1;
+        let totalPages = 0;
+
+        // Tabs
+        const tabLinks = document.querySelectorAll('.tab-link');
+        const tabContents = document.querySelectorAll('.tab-content');
+        tabLinks.forEach(link => {
+            link.addEventListener('click', () => {
+                tabLinks.forEach(t => t.classList.remove('active'));
+                tabContents.forEach(c => c.classList.remove('active'));
+                link.classList.add('active');
+                const contentId = link.id.replace('tab-', 'content-');
+                document.getElementById(contentId).classList.add('active');
+            });
+        });
+
+        // Cargar salas
+        function cargarSalas() {
+            fetch('http://localhost:3000/api/sala')
+                .then(res => res.json())
+                .then(data => {
+                    selectSala.innerHTML = '<option value="">Seleccione una sala</option>';
+                    data.forEach(s => {
+                        const option = document.createElement('option');
+                        option.value = s.id;
+                        option.textContent = s.descripcion;
+                        selectSala.appendChild(option);
+                    });
+                })
+                .catch(err => {
+                    console.error("Error cargando salas:", err);
+                    selectSala.innerHTML = '<option value="">Error al cargar salas</option>';
+                });
+        }
+        
+        // Cargar y filtrar usuarios para que solo sean de tipo "staff"
+        function cargarUsuarios() {
+            fetch('http://localhost:3000/api/usuario')
+                .then(res => res.json())
+                .then(data => {
+                    selectUsuario.innerHTML = '<option value="">Seleccione un usuario</option>';
+                    
+                    // === FILTRO AQUÍ ===
+                    // Filtramos los usuarios para obtener solo los de tipo 'staff'
+                    const usuariosStaff = data.filter(u => u.tipo_usuario === 'Staff' || u.tipo_usuario === 'staff' );
+
+                    if (usuariosStaff.length === 0) {
+                        selectUsuario.innerHTML = '<option value="">No hay usuarios de staff</option>';
+                        return;
+                    }
+
+                    usuariosStaff.forEach(u => {
+                        const option = document.createElement('option');
+                        option.value = u.id;
+                        
+                        // Formato del texto para mostrar ID, nombre, correo y teléfono
+                        option.textContent = `${u.nombre} (${u.correo}) - Tel: ${u.telefono || 'N/A'}`;
+                        
+                        // Almacenamos la información extra en atributos de datos
+                        option.dataset.correo = u.correo;
+                        option.dataset.telefono = u.telefono;
+                        
+                        selectUsuario.appendChild(option);
+                    });
+                })
+                .catch(err => {
+                    console.error("Error cargando usuarios:", err);
+                    selectUsuario.innerHTML = '<option value="">Error al cargar usuarios</option>';
+                });
+        }
+
+        // Evento para capturar el cambio en el select del usuario
+        selectUsuario.addEventListener('change', () => {
+            const selectedOption = selectUsuario.options[selectUsuario.selectedIndex];
+            
+            if (selectedOption.value) {
+                const idUsuario = selectedOption.value;
+                const correoUsuario = selectedOption.dataset.correo;
+                const telefonoUsuario = selectedOption.dataset.telefono;
+                
+                console.log("ID del usuario:", idUsuario);
+                console.log("Correo del usuario:", correoUsuario);
+                console.log("Teléfono del usuario:", telefonoUsuario);
+            } else {
+                console.log("No hay usuario seleccionado.");
+            }
+        });
+
+        // Guardar actividad
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const nuevaActividad = {
+                nombre: document.getElementById('nombre').value.trim(),
+                descripcion: document.getElementById('descripcion').value.trim(),
+                id_usuario: document.getElementById('id_usuario').value,
+                id_sala: document.getElementById('id_sala').value,
+                fecha_inicio: document.getElementById('fecha_hora_inicio').value,
+                fecha_final: document.getElementById('fecha_hora_fin').value
+            };
+            fetch('http://localhost:3000/api/actividad', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(nuevaActividad)
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    alert("❌ Error: " + data.error);
+                } else {
+                    alert('✅ Actividad agregada con ID ' + data.id);
+                    form.reset();
+                    if (document.getElementById('tab-consulta').classList.contains('active')) {
+                        btnConsultar.click();
+                    }
+                }
+            })
+            .catch(err => {
+                    console.error("Error guardando actividad:", err);
+                    alert("Error al conectar con el servidor");
+            });
+        });
+
+        // Consultar actividades
+        // Función para cargar actividades con paginación
+        async function cargarActividades(page) {
+            try {
+                const res = await fetch(`http://localhost:3000/api/actividades/paginacion?page=${page}&limit=${ITEMS_PER_PAGE}`, {
+                    credentials: 'include'
+                });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    console.error('Error al consultar actividades:', data.error);
+                    alert('Error al cargar actividades');
+                    return;
+                }
+
+                tbody.innerHTML = '';
+
+                if (data.data.length > 0) {
+                    data.data.forEach(actividad => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td>${actividad.id}</td>
+                            <td>${actividad.nombre}</td>
+                            <td>${actividad.descripcion}</td>
+                            <td>${actividad.nombre_usuario}</td>
+                            <td>${actividad.nombre_sala}</td>
+                            <td>${formatFecha(actividad.fecha_inicio)}</td>
+                            <td>${formatFecha(actividad.fecha_final)}</td>
+                        `;
+                        tbody.appendChild(row);
+                    });
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="7">No se encontraron actividades.</td></tr>';
+                }
+
+                currentPage = data.page;
+                totalPages = Math.ceil(data.total / ITEMS_PER_PAGE);
+                pageInfo.textContent = `Página ${currentPage} de ${totalPages}`;
+                
+                prevButton.disabled = currentPage === 1;
+                nextButton.disabled = currentPage === totalPages;
+
+                tabla.style.display = 'table';
+                btnOcultar.style.display = 'inline-block';
+                paginationContainer.style.display = 'flex';
+                // Función para formatear fechas
+                
+                function formatFecha(fechaString) {
+                    if (!fechaString) return 'N/A';
+                    const fecha = new Date(fechaString);
+                    return fecha.toLocaleString('es-MX', {
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                }
+
+            } catch (err) {
+                console.error("Error al consultar actividades:", err);
+                alert("Error al cargar actividades");
+            }
+        }
+
+        // Eventos de los botones de paginación y consulta
+        btnConsultar.addEventListener('click', () => {
+            currentPage = 1;
+            cargarActividades(currentPage);
+        });
+
+        btnOcultar.addEventListener('click', () => {
+            tabla.style.display = 'none';
+            btnOcultar.style.display = 'none';
+            paginationContainer.style.display = 'none';
+        });
+
+        prevButton.addEventListener('click', () => {
+            if (currentPage > 1) {
+                cargarActividades(currentPage - 1);
+            }
+        });
+
+        nextButton.addEventListener('click', () => {
+            if (currentPage < totalPages) {
+                cargarActividades(currentPage + 1);
+            }
+        });
+        // Inicializar
+        document.addEventListener('DOMContentLoaded', () => {
+            cargarSalas();
+            cargarUsuarios();
+        });
+    </script>
+</main>
+
+<footer>
+    <p>Derechos reservados © APEAJAL 2025</p>
+</footer>
+</body>
+<script>
+// Verificar sesión y permisos
+fetch("http://localhost:3000/api/session", {
+  credentials: "include"
+})
+.then(res => res.json())
+.then(data => {
+  if (!data.user) {
+    alert("No has iniciado sesión, redirigiendo...");
+    window.location.href = "login.html";
+    return;
+  }
+  
+  console.log("Sesión activa:", data.user);
+  document.getElementById("welcome").innerText = `${data.user.nombre} (${data.user.rol})`;
+  
+  // Verificar permisos según la página
+  const currentPage = window.location.pathname.split('/').pop();
+  const userRole = data.user.rol;
+  
+  // Definir permisos por rol
+  const permissions = {
+    'Administrador': ['main.html', 'usuarios.html', 'tipo_usuario.html', 'evento.html', 
+                     'sala.html', 'conferencia.html', 'expositores.html', 'actividades.html',
+                     'boleto.html', 'vistas_stand.html', 'asistencias.html'],
+    'Staff': ['main.html', 'boleto.html', 'asistencias.html'],
+    'Expositor': ['main.html', 'vistas_stand.html']
+  };
+  
+  // Redirigir si no tiene permisos
+  if (!permissions[userRole] || !permissions[userRole].includes(currentPage)) {
+    alert("No tienes permisos para acceder a esta página");
+    window.location.href = "main.html";
+  }
+});
+
+// Logout
+document.getElementById("logoutBtnNav").addEventListener("click", async () => {
+  await fetch("http://localhost:3000/api/logout", { method: "POST" });
+  sessionStorage.clear();
+  window.location.href = "login.html";
+});
+</script>
+</html>

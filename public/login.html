@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Congreso del Aguacate</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="login-v2">
+  <div class="login-container-v2">
+    <div class="login-header-v2">
+      <div class="logo-container-v2">
+        <img src="img1.png" alt="Logo Congreso" class="logo-v2">
+        <img src="img2.png" alt="Logo Congreso" class="logo-v2">
+      </div>
+      <h1>Congreso del Aguacate</h1>
+      <p>Sistema de gestión de eventos</p>
+    </div>
+    
+    <div class="login-form-v2">
+      <form id="loginForm">
+        <div class="form-group-v2">
+          <label for="correo">Correo electrónico:</label>
+          <input type="email" id="correo" name="correo" required placeholder="usuario@ejemplo.com">
+        </div>
+        
+        <div class="form-group-v2">
+          <label for="contrasena">Contraseña:</label>
+          <input type="password" id="contrasena" name="contrasena" required placeholder="Ingresa tu contraseña">
+        </div>
+        
+        <button type="submit" class="btn-login-v2" id="loginButton">
+          <span id="buttonText">Iniciar sesión</span>
+        </button>
+      </form>
+      
+      <p id="mensaje"></p>
+    </div>
+    
+    <div class="footer-v2">
+      <p>APEAJAL © 2025 - Congreso del Aguacate Jalisco</p>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById("loginForm");
+    const mensaje = document.getElementById("mensaje");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const correo = document.getElementById("correo").value;
+      const contrasena = document.getElementById("contrasena").value;
+
+      try {
+        const res = await fetch("http://localhost:3000/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: 'include',
+          body: JSON.stringify({ correo, contrasena })
+        });
+        
+        const data = await res.json();
+        console.log('📨 Respuesta del login:', data);
+
+        if (res.ok) {
+          sessionStorage.setItem("usuario", JSON.stringify(data.user));
+          console.log('✅ Login exitoso, redirigiendo...');
+          
+          if (data.user.rol === "Administrador") {
+            window.location.href = "main.html";
+          } else if (data.user.rol === "Expositor") {
+            window.location.href = "vistas_stand.html";
+          } else if (data.user.rol === "Staff") {
+            window.location.href = "boleto.html";
+          } else {
+            mensaje.textContent = "Rol de usuario no válido.";
+            console.log('❌ Rol de usuario no válido');
+          }
+        } else {
+          mensaje.textContent = data.error || "Error al iniciar sesión.";
+          console.log('❌ Error en el login');
+        }
+      } catch (err) {
+        console.error('Error de red o del servidor:', err);
+        mensaje.textContent = "Error al conectar con el servidor.";
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Catálogo de Expositores</title>
+    <link rel="stylesheet" href="styles.css">
+
+</head>
+<body>
+
+<header>
+    <nav>
+        <ul>
+            <li><a href="main.html">INICIO</a></li>
+            <li><a href="#">CATÁLOGOS</a>
+                <ul class="dropdown">
+                    <li><a href="usuarios.html">Usuarios</a></li>
+                    <li><a href="tipo_usuario.html">Tipos de Usuarios</a></li>
+                    <li><a href="evento.html">Eventos</a></li>
+                    <li><a href="sala.html">Salas</a></li>
+                    <li><a href="conferencia.html">Conferencias</a></li>
+                    <li><a href="actividades.html">Actividades</a></li>
+                </ul>
+            </li>
+            <li><a href="#">MOVIMIENTOS</a>
+                <ul class="dropdown">
+                    <li><a href="boleto.html">Boletos</a></li>
+                    <li><a href="vistas_stand.html">Vistas Stand</a></li>
+                    <li><a href="asistencias.html">Asistencias</a></li>
+                </ul>
+            </li>
+            <li><a href="#">REPORTES</a>
+                <ul class="dropdown">
+                    <li><a href="asistencia_sala.html">Asistencia por sala</a></li>
+                    <li><a href="ranking_expositores.html">Ranking expositores</a></li>
+                    <li><a href="tiempo_conferencias.html">Tiempo en conferencias</a></li>
+                    <li><a href="participacion_conferencias.html">Participación</a></li>
+                    <li><a href="boletos_vendidos.html">Boletos vendidos</a></li>
+                </ul>
+            </li>
+        </ul>
+    </nav>
+    <div class="user-container">
+        <span id="welcome"></span>
+        <button id="logoutBtnNav">Cerrar sesión</button>
+    </div>
+</header>
+
+<main class="form-container">
+    <h1 class="form-title">Catálogo: Expositores</h1>
+
+    <div class="tabs">
+        <a id="tab-registro" class="tab-link active">Registro</a>
+        <a id="tab-consulta" class="tab-link">Consulta</a>
+    </div>
+
+    <div id="content-registro" class="tab-content active">
+        <form id="form-expositor">
+            <div class="form-group">
+                <label for="descripcion" class="required-field">Descripción</label>
+                <input type="text" id="descripcion" placeholder="Descripción..." required>
+                <span class="validation-message">Este campo es obligatorio</span>
+            </div>
+            
+            <div class="form-group">
+                <label for="empresa" class="required-field">Empresa/Organización</label>
+                <input type="text" id="empresa" placeholder="Nombre de la empresa que representa" required>
+                <span class="validation-message">Este campo es obligatorio</span>
+            </div>
+            
+            <div class="form-group">
+                <label for="id_usuario" class="required-field">Usuario Asociado</label>
+                <select id="id_usuario" required>
+                    <option value="">Cargando usuarios disponibles...</option>
+                </select>
+                <span class="validation-message">Debe asociar un usuario</span>
+                <p class="help-text">* El usuario debe tener tipo "Expositor"</p>
+            </div>
+            
+            <div class="form-actions">
+                <button type="submit">Registrar Expositor</button>
+            </div>
+        </form>
+    </div>
+
+    <div id="content-consulta" class="tab-content">
+        <div class="form-actions">
+            <button id="btn-consultar">Consultar Expositores</button>
+            <button id="btn-ocultar" class="secondary" style="display:none;">Ocultar Lista</button>
+        </div>
+        
+        <table class="consulta-table" id="tabla-expositores" style="display:none;">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Descripción</th>
+                    <th>Empresa</th>
+                    <th>Usuario</th>
+                    <th>Información de Contacto</th>
+                </tr>
+            </thead>
+            <tbody id="tbody-expositores"></tbody>
+        </table>
+        <div id="pagination-container" class="pagination" style="display: none;">
+            <button id="prev-page">Anterior</button>
+            <span id="page-info"></span>
+        <button id="next-page">Siguiente</button>
+</div>
+    </div>
+
+    <script>
+        // Elementos del DOM
+        const form = document.getElementById('form-expositor');
+        const btnConsultar = document.getElementById('btn-consultar');
+        const tabla = document.getElementById('tabla-expositores');
+        const tbody = document.getElementById('tbody-expositores');
+        const selectUsuario = document.getElementById('id_usuario');
+        const btnOcultar = document.getElementById('btn-ocultar');
+
+        // Variables para la paginación
+        const paginationContainer = document.getElementById('pagination-container');
+        const prevButton = document.getElementById('prev-page');
+        const nextButton = document.getElementById('next-page');
+        const pageInfo = document.getElementById('page-info');
+
+        const ITEMS_PER_PAGE = 5;
+        let currentPage = 1;
+
+        // Manejo de pestañas
+        const tabLinks = document.querySelectorAll('.tab-link');
+        const tabContents = document.querySelectorAll('.tab-content');
+
+        tabLinks.forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                
+                tabLinks.forEach(tab => tab.classList.remove('active'));
+                tabContents.forEach(content => content.classList.remove('active'));
+                
+                link.classList.add('active');
+                const contentId = link.id.replace('tab-', 'content-');
+                document.getElementById(contentId).classList.add('active');
+            });
+        });
+
+        // Cargar usuarios expositores disponibles
+        function cargarUsuariosExpositores() {
+            fetch('http://localhost:3000/api/usuarios/expositores')
+                .then(res => res.json())
+                .then(data => {
+                    selectUsuario.innerHTML = '<option value="">Seleccione un usuario</option>';
+                    
+                    if (data.length === 0) {
+                        const option = document.createElement('option');
+                        option.value = '';
+                        option.textContent = 'No hay usuarios disponibles (registre usuarios con tipo "Expositor")';
+                        selectUsuario.appendChild(option);
+                        selectUsuario.disabled = true;
+                        
+                        const alertDiv = document.createElement('div');
+                        alertDiv.className = 'alert-warning';
+                        alertDiv.innerHTML = `
+                            <strong>¡Atención!</strong> No hay usuarios con tipo "Expositor" registrados. 
+                            <a href="usuarios.html">Registre al menos uno primero</a>.
+                        `;
+                        form.insertBefore(alertDiv, form.firstChild);
+                    } else {
+                        data.forEach(user => {
+                            const option = document.createElement('option');
+                            option.value = user.id;
+                            option.textContent = `${user.nombre} (${user.correo}) - Tel: ${user.telefono || 'N/A'}`;
+                            option.setAttribute('data-correo', user.correo);
+                            option.setAttribute('data-telefono', user.telefono || '');
+                            selectUsuario.appendChild(option);
+                        });
+                    }
+                })
+                .catch(err => {
+                    console.error('Error cargando usuarios expositores:', err);
+                    selectUsuario.innerHTML = '<option value="">Error al cargar usuarios</option>';
+                });
+        }
+
+        // Guardar nuevo expositor
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const nuevoExpositor = {
+                descripcion: document.getElementById('descripcion').value.trim(),
+                empresa: document.getElementById('empresa').value.trim(),
+                id_usuario: document.getElementById('id_usuario').value
+            };
+
+            // Validación adicional
+            if (!nuevoExpositor.descripcion || !nuevoExpositor.empresa || !nuevoExpositor.id_usuario) {
+                alert("❌ Por favor complete todos los campos obligatorios");
+                return;
+            }
+
+            fetch('http://localhost:3000/api/expositor', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(nuevoExpositor)
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    alert(`❌ Error: ${data.error}\n${data.detalle || ''}`);
+                } else {
+                    alert(`✅ Expositor registrado correctamente (ID: ${data.id})`);
+                    form.reset();
+                    // Si estamos en consulta, actualizar
+                    if (document.getElementById('tab-consulta').classList.contains('active')) {
+                        btnConsultar.click();
+                    }
+                    // Recargar usuarios por si hay cambios
+                    cargarUsuariosExpositores();
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                alert("Error al conectar con el servidor");
+            });
+        });
+
+        // Consultar expositores
+        // Función para cargar expositores con paginación
+        async function cargarExpositores(page) {
+            try {
+                const res = await fetch(`http://localhost:3000/api/expositores/paginacion?page=${page}&limit=${ITEMS_PER_PAGE}`, {
+                    credentials: 'include'
+                });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    console.error('Error al consultar expositores:', data.error);
+                    alert('Error al cargar expositores');
+                    return;
+                }
+
+                tbody.innerHTML = '';
+                if (data.data.length > 0) {
+                        data.data.forEach(expositor => {
+                            // Construir la cadena de contacto de forma condicional
+                            let infoContacto = '';
+                            if (expositor.correo) {
+                                infoContacto += `Email: ${expositor.correo}`;
+                            }
+                            if (expositor.telefono) {
+                                // Si ya se agregó el email, añade un salto de línea
+                                if (infoContacto) {
+                                    infoContacto += '<br>';
+                                }
+                                infoContacto += `Tel: ${expositor.telefono}`;
+                            }
+
+                            // Si no hay ni correo ni teléfono, muestra "Sin contacto"
+                            if (!infoContacto) {
+                                infoContacto = 'Sin contacto';
+                            }
+
+                            const row = document.createElement('tr');
+                            row.innerHTML = `
+                                <td>${expositor.id}</td>
+                                <td>${expositor.nombre_usuario}</td>
+                                <td>${expositor.empresa}</td>
+                                <td>${expositor.descripcion}</td>
+                                <td>${infoContacto}</td>
+                            `;
+                            tbody.appendChild(row);
+                        });
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="6">No se encontraron expositores.</td></tr>';
+                }
+
+                currentPage = data.page;
+                totalPages = Math.ceil(data.total / ITEMS_PER_PAGE);
+                pageInfo.textContent = `Página ${currentPage} de ${totalPages}`;
+                
+                prevButton.disabled = currentPage === 1;
+                nextButton.disabled = currentPage === totalPages;
+
+                tabla.style.display = 'table';
+                btnOcultar.style.display = 'inline-block';
+                paginationContainer.style.display = 'flex';
+
+            } catch (err) {
+                console.error("Error al consultar expositores:", err);
+                alert("Error al cargar expositores");
+            }
+        }
+
+        // Eventos para la paginación
+        btnConsultar.addEventListener('click', () => {
+            currentPage = 1;
+            cargarExpositores(currentPage);
+        });
+
+        btnOcultar.addEventListener('click', () => {
+            tabla.style.display = 'none';
+            btnOcultar.style.display = 'none';
+            paginationContainer.style.display = 'none';
+        });
+
+        prevButton.addEventListener('click', () => {
+            if (currentPage > 1) {
+                cargarExpositores(currentPage - 1);
+            }
+        });
+
+        nextButton.addEventListener('click', () => {
+            if (currentPage < totalPages) {
+                cargarExpositores(currentPage + 1);
+            }
+        });
+
+        // Inicializar al cargar la página
+        document.addEventListener('DOMContentLoaded', cargarUsuariosExpositores);
+    </script>
+</main>
+
+<footer>
+    <p>Derechos reservados © APEAJAL 2025</p>
+</footer>
+</body>
+<script>
+// Verificar sesión y permisos
+fetch("http://localhost:3000/api/session", {
+  credentials: "include"
+})
+.then(res => res.json())
+.then(data => {
+  if (!data.user) {
+    alert("No has iniciado sesión, redirigiendo...");
+    window.location.href = "login.html";
+    return;
+  }
+  
+  console.log("Sesión activa:", data.user);
+  document.getElementById("welcome").innerText = `${data.user.nombre} (${data.user.rol})`;
+  
+  // Verificar permisos según la página
+  const currentPage = window.location.pathname.split('/').pop();
+  const userRole = data.user.rol;
+  
+  // Definir permisos por rol
+  const permissions = {
+    'Administrador': ['main.html', 'usuarios.html', 'tipo_usuario.html', 'evento.html', 
+                     'sala.html', 'conferencia.html', 'expositores.html', 'actividades.html',
+                     'boleto.html', 'vistas_stand.html', 'asistencias.html'],
+    'Staff': ['main.html', 'boleto.html', 'asistencias.html'],
+    'Expositor': ['main.html', 'vistas_stand.html']
+  };
+  
+  // Redirigir si no tiene permisos
+  if (!permissions[userRole] || !permissions[userRole].includes(currentPage)) {
+    alert("No tienes permisos para acceder a esta página");
+    window.location.href = "main.html";
+  }
+});
+
+// Logout
+document.getElementById("logoutBtnNav").addEventListener("click", async () => {
+  await fetch("http://localhost:3000/api/logout", { method: "POST" });
+  sessionStorage.clear();
+  window.location.href = "login.html";
+});
+</script>
+</html>

@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Registro de Boletos - APEAJAL</title>
+    <link rel="stylesheet" href="styles.css">
+
+</head>
+
+<body>
+
+    <header>
+        <nav>
+            <ul>
+                <li><a href="main.html">INICIO</a></li>
+                <li><a href="#">CATÁLOGOS</a>
+                    <ul class="dropdown">
+                        <li><a href="usuarios.html">Usuarios</a></li>
+                        <li><a href="tipo_usuario.html">Tipos de Usuarios</a></li>
+                        <li><a href="evento.html">Eventos</a></li>
+                        <li><a href="sala.html">Salas</a></li>
+                        <li><a href="expositores.html">Expositores</a></li>
+                        <li><a href="actividades.html">Actividades</a></li>
+                    </ul>
+                </li>
+                <li><a href="#">MOVIMIENTOS</a>
+                    <ul class="dropdown">
+                        <li><a href="boleto.html">Boletos</a></li>
+                        <li><a href="vistas_stand.html">Vistas Stand</a></li>
+                        <li><a href="asistencias.html">Asistencias</a></li>
+                    </ul>
+                </li>
+                <li><a href="#">REPORTES</a>
+                    <ul class="dropdown">
+                        <li><a href="asistencia_sala.html">Asistencia por sala</a></li>
+                        <li><a href="ranking_expositores.html">Ranking expositores</a></li>
+                        <li><a href="tiempo_conferencias.html">Tiempo en conferencias</a></li>
+                        <li><a href="participacion_conferencias.html">Participación</a></li>
+                        <li><a href="boletos_vendidos.html">Boletos vendidos</a></li>
+                    </ul>
+                </li>
+            </ul>
+        </nav>
+        <div class="user-container">
+        <span id="welcome"></span>
+        <button id="logoutBtnNav">Cerrar sesión</button>
+    </div>
+    </header>
+    
+    <main class="form-container">
+        <h1 class="form-title">Registro de Boletos</h1>
+
+        <div class="tabs">
+            <a id="tab-registro" class="tab-link active">Registro</a>
+            <a id="tab-consulta" class="tab-link">Consulta</a>
+        </div>
+
+        <div id="content-registro" class="tab-content active">
+            <form id="form-boleto">
+                <!-- Campo: Folio -->
+                <div class="form-group">
+                    <label for="folio" class="required-field">Folio</label>
+                    <input type="text" id="folio" placeholder="Ej: 001" required>
+                    <span class="validation-message">Este campo es obligatorio</span>
+                </div>
+
+                <!-- Campo: Búsqueda de Usuario -->
+                <div class="form-group">
+                    <label for="buscar_usuario" class="required-field">Nombre de Usuario</label>
+                    <input type="text" id="buscar_usuario" placeholder="Escriba para buscar..." autocomplete="off" required>
+                    <div id="sugerencias-usuarios" class="lista-sugerencias"></div>
+                    <span class="validation-message">Seleccione un usuario</span>
+                </div>
+
+                <!-- Campo oculto para ID Usuario -->
+                <input type="hidden" id="id_usuario">
+
+                <!-- Campo: Evento -->
+                <div class="form-group">
+                    <label for="id_evento" class="required-field">Evento</label>
+                    <select id="id_evento" required>
+                        <option value="">Cargando eventos...</option>
+                    </select>
+                    <span class="validation-message">Seleccione un evento</span>
+                </div>
+
+                <!-- Botones -->
+                <div class="form-actions">
+                    <button type="submit">Registrar Boleto</button>
+                    <button type="button" id="btn-limpiar" class="secondary">Limpiar</button>
+                </div>
+            </form>
+        </div>
+
+        <div id="content-consulta" class="tab-content">
+            <div class="form-actions">
+                <button id="btn-consultar">Consultar Boletos</button>
+                <button id="btn-ocultar" class="secondary" style="display:none;">Ocultar Lista</button>
+            </div>
+            
+            <table class="consulta-table" id="tabla-boletos" style="display:none;">
+                <thead>
+                    <tr>
+                        <th>ID Boleto</th>
+                        <th>Folio</th>
+                        <th>ID Usuario</th>
+                        <th>Nombre</th>
+                        <th>Evento</th>
+                        <th>Fecha Registro</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-boletos"></tbody>
+            </table>
+        </div>
+    </main>
+
+    <script>
+        // Variables globales
+        let usuariosDisponibles = [];
+        let eventosDisponibles = [];
+
+        // Elementos del DOM
+        const form = document.getElementById('form-boleto');
+        const buscarUsuarioInput = document.getElementById('buscar_usuario');
+        const sugerenciasUsuarios = document.getElementById('sugerencias-usuarios');
+        const idUsuarioInput = document.getElementById('id_usuario');
+        const idEventoSelect = document.getElementById('id_evento');
+        const folioInput = document.getElementById('folio');
+        const btnConsultar = document.getElementById('btn-consultar');
+        const tabla = document.getElementById('tabla-boletos');
+        const tbody = document.getElementById('tbody-boletos');
+        const btnOcultar = document.getElementById('btn-ocultar');
+        const btnLimpiar = document.getElementById('btn-limpiar');
+        const tabLinks = document.querySelectorAll('.tab-link');
+        const tabContents = document.querySelectorAll('.tab-content');
+
+        // Manejo de pestañas
+        tabLinks.forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                tabLinks.forEach(t => t.classList.remove('active'));
+                tabContents.forEach(c => c.classList.remove('active'));
+                
+                link.classList.add('active');
+                const contentId = link.id.replace('tab-', 'content-');
+                document.getElementById(contentId).classList.add('active');
+            });
+        });
+
+        // Cargar eventos al iniciar
+        function cargarEventos() {
+            fetch('http://localhost:3000/api/evento')
+                .then(res => res.json())
+                .then(data => {
+                    eventosDisponibles = data;
+                    idEventoSelect.innerHTML = '<option value="">Seleccione un evento</option>';
+                    data.forEach(evento => {
+                        const option = document.createElement('option');
+                        option.value = evento.id;
+                        option.textContent = evento.descripcion;
+                        idEventoSelect.appendChild(option);
+                    });
+                })
+                .catch(err => {
+                    console.error("Error cargando eventos:", err);
+                    idEventoSelect.innerHTML = '<option value="">Error al cargar eventos</option>';
+                });
+        }
+
+        // Cargar usuarios al iniciar
+        function cargarUsuarios() {
+            fetch('http://localhost:3000/api/usuario')
+                .then(res => res.json())
+                .then(data => {
+                    usuariosDisponibles = data;
+                })
+                .catch(err => {
+                    console.error("Error cargando usuarios:", err);
+                });
+        }
+
+        // Buscar usuarios mientras se escribe (desde primer carácter)
+        buscarUsuarioInput.addEventListener('input', function() {
+            const busqueda = this.value.trim();
+            
+            if (busqueda.length === 0) {
+                sugerenciasUsuarios.style.display = 'none';
+                return;
+            }
+
+            const resultados = usuariosDisponibles.filter(user => 
+                user.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
+                (user.correo && user.correo.toLowerCase().includes(busqueda.toLowerCase())) ||
+                (user.telefono && user.telefono.includes(busqueda))
+            );
+
+            mostrarSugerencias(resultados, busqueda);
+        });
+
+        // Mostrar sugerencias de usuarios
+        function mostrarSugerencias(usuarios, busqueda) {
+            sugerenciasUsuarios.innerHTML = '';
+            
+            if (usuarios.length === 0) {
+                sugerenciasUsuarios.style.display = 'none';
+                return;
+            }
+
+            usuarios.forEach(user => {
+                const item = document.createElement('div');
+                item.className = 'sugerencia-item';
+                
+                // Resaltar coincidencias
+                const nombre = resaltarCoincidencia(user.nombre, busqueda);
+                const infoExtra = [
+                    user.correo ? `✉️ ${user.correo}` : '',
+                    user.telefono ? `📞 ${user.telefono}` : ''
+                ].filter(Boolean).join(' | ');
+                
+                item.innerHTML = `
+                    <div><strong>${nombre}</strong> (ID: ${user.id})</div>
+                    <small>${infoExtra}</small>
+                `;
+                
+                item.addEventListener('click', () => {
+                    seleccionarUsuario(user);
+                });
+                
+                sugerenciasUsuarios.appendChild(item);
+            });
+
+            sugerenciasUsuarios.style.display = 'block';
+        }
+
+        // Resaltar texto coincidente
+        function resaltarCoincidencia(texto, busqueda) {
+            if (!busqueda) return texto;
+            const regex = new RegExp(`(${busqueda})`, 'gi');
+            return texto.replace(regex, '<span class="coincidencia">$1</span>');
+        }
+
+        // Seleccionar usuario de las sugerencias
+        function seleccionarUsuario(user) {
+            idUsuarioInput.value = user.id;
+            buscarUsuarioInput.value = user.nombre;
+            sugerenciasUsuarios.style.display = 'none';
+        }
+
+        // Ocultar sugerencias al hacer clic fuera
+        document.addEventListener('click', function(e) {
+            if (!buscarUsuarioInput.contains(e.target) && !sugerenciasUsuarios.contains(e.target)) {
+                sugerenciasUsuarios.style.display = 'none';
+            }
+        });
+
+        // Registrar nuevo boleto
+        // En la función de submit del formulario, reemplazar con:
+form.addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const nuevoBoleto = {
+        folio: folioInput.value.trim(),
+        id_usuario: idUsuarioInput.value,
+        id_evento: idEventoSelect.value
+    };
+
+    if (!nuevoBoleto.folio || !nuevoBoleto.id_usuario || !nuevoBoleto.id_evento) {
+        alert("Por favor complete todos los campos obligatorios");
+        return;
+    }
+
+    // Validar folio único
+    fetch(`http://localhost:3000/api/boletos/folio/${nuevoBoleto.folio}`)
+        .then(res => res.json())
+        .then(data => {
+            if (data.existe) {
+                throw new Error("El folio ya está registrado");
+            }
+            
+            // Validar usuario único
+            return fetch(`http://localhost:3000/api/boletos/usuario/${nuevoBoleto.id_usuario}`);
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.existe) {
+                throw new Error("El usuario ya tiene un boleto registrado");
+            }
+            
+            // Si pasa las validaciones, registrar
+            return fetch('http://localhost:3000/api/boleto', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(nuevoBoleto)
+            });
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.error) {
+                throw new Error(data.error);
+            }
+            
+            alert(`Boleto registrado correctamente (ID: ${data.id})`);
+            form.reset();
+            idUsuarioInput.value = '';
+            
+            // Eliminar usuario de la lista de disponibles
+            usuariosDisponibles = usuariosDisponibles.filter(u => u.id != nuevoBoleto.id_usuario);
+            
+            if (document.getElementById('tab-consulta').classList.contains('active')) {
+                btnConsultar.click();
+            }
+        })
+        .catch(err => {
+            console.error("Error al registrar boleto:", err);
+            alert("Error: " + err.message);
+        });
+});
+
+        // Consultar boletos
+        btnConsultar.addEventListener('click', function() {
+            fetch('http://localhost:3000/api/boletos')
+                .then(res => res.json())
+                .then(data => {
+                    tbody.innerHTML = '';
+                    if (data.length === 0) {
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = '<td colspan="6" style="text-align:center;">No hay boletos registrados</td>';
+                        tbody.appendChild(tr);
+                    } else {
+                        data.forEach(boleto => {
+                            const tr = document.createElement('tr');
+                            tr.innerHTML = `
+                                <td>${boleto.id}</td>
+                                <td>${boleto.folio}</td>
+                                <td>${boleto.id_usuario}</td>
+                                <td>${boleto.nombre_usuario || 'N/A'}</td>
+                                <td>${boleto.nombre_evento || 'N/A'}</td>
+                                <td>${formatFecha(boleto.fecha_registro)}</td>
+                            `;
+                            tbody.appendChild(tr);
+                        });
+                    }
+                    tabla.style.display = 'table';
+                    btnOcultar.style.display = 'inline-block';
+                })
+                .catch(err => {
+                    console.error("Error al consultar boletos:", err);
+                    alert("Error al cargar boletos");
+                });
+        });
+
+        // Limpiar formulario
+        btnLimpiar.addEventListener('click', function() {
+            form.reset();
+            idUsuarioInput.value = '';
+            sugerenciasUsuarios.style.display = 'none';
+        });
+
+        // Ocultar tabla
+        btnOcultar.addEventListener('click', function() {
+            tabla.style.display = 'none';
+            this.style.display = 'none';
+        });
+
+        // Formatear fecha
+        function formatFecha(fechaString) {
+            if (!fechaString) return 'N/A';
+            const fecha = new Date(fechaString);
+            return fecha.toLocaleString('es-MX', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        // Inicializar
+        document.addEventListener('DOMContentLoaded', () => {
+            cargarEventos();
+            cargarUsuarios();
+        });
+    </script>
+</body>
+<script>
+// Verificar sesión y permisos
+fetch("http://localhost:3000/api/session", {
+  credentials: "include"
+})
+.then(res => res.json())
+.then(data => {
+  if (!data.user) {
+    alert("No has iniciado sesión, redirigiendo...");
+    window.location.href = "login.html";
+    return;
+  }
+  
+  console.log("Sesión activa:", data.user);
+  document.getElementById("welcome").innerText = `${data.user.nombre} (${data.user.rol})`;
+  
+  // Verificar permisos según la página
+  const currentPage = window.location.pathname.split('/').pop();
+  const userRole = data.user.rol;
+  
+  // Definir permisos por rol
+  const permissions = {
+    'Administrador': ['main.html', 'usuarios.html', 'tipo_usuario.html', 'evento.html', 
+                     'sala.html', 'conferencia.html', 'expositores.html', 'actividades.html',
+                     'boleto.html', 'vistas_stand.html', 'asistencias.html'],
+    'Staff': ['main.html', 'boleto.html', 'asistencias.html'],
+    'Expositor': ['main.html', 'vistas_stand.html']
+  };
+  
+  // Redirigir si no tiene permisos
+  if (!permissions[userRole] || !permissions[userRole].includes(currentPage)) {
+    alert("No tienes permisos para acceder a esta página");
+    window.location.href = "main.html";
+  }
+});
+
+// Logout
+document.getElementById("logoutBtnNav").addEventListener("click", async () => {
+  await fetch("http://localhost:3000/api/logout", { method: "POST" });
+  sessionStorage.clear();
+  window.location.href = "login.html";
+});
+</script>
+</html>

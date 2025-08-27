@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Administrador - APEAJAL</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+    <div class="user-container">
+        <span id="welcome"></span>
+    </div>
+    <nav>
+        <div class="nav-container">
+            <ul class="nav-menu">
+                <li><a href="main.html">INICIO</a></li>
+                <li><a href="#">CATÁLOGOS</a>
+                    <ul class="dropdown">
+                        <li><a href="usuarios.html">Usuarios</a></li>
+                        <li><a href="tipo_usuario.html">Tipos de Usuarios</a></li>
+                        <li><a href="evento.html">Eventos</a></li>
+                        <li><a href="sala.html">Salas</a></li>
+                        <li><a href="conferencia.html">Conferencias</a></li>
+                        <li><a href="expositores.html">Expositores</a></li>
+                        <li><a href="actividades.html">Actividades</a></li>
+                    </ul>
+                </li>
+                <li><a href="#">MOVIMIENTOS</a>
+                    <ul class="dropdown">
+                        <li><a href="boleto.html">Boletos</a></li>
+                        <li><a href="vistas_stand.html">Vistas Stand</a></li>
+                        <li><a href="asistencias.html">Asistencias</a></li>
+                    </ul>
+                </li>
+                <li><a href="#">REPORTES</a>
+                    <ul class="dropdown">
+                        <li><a href="asistencia_sala.html">Asistencia por sala</a></li>
+                        <li><a href="ranking_expositores.html">Ranking expositores</a></li>
+                        <li><a href="tiempo_conferencias.html">Tiempo en conferencias</a></li>
+                        <li><a href="participacion_conferencias.html">Participación</a></li>
+                        <li><a href="boletos_vendidos.html">Boletos vendidos</a></li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+    </nav>
+    <div class="user-container">
+        <button id="logoutBtnNav">Cerrar sesión</button>
+    </div>
+</header>
+
+<main>
+    <div class="dashboard-header">
+        <div class="logo-container">
+            <img src="img2.png" alt="APEAJAL - Congreso del Aguacate Jalisco">
+        </div>
+        <div class="logo-container">
+            <img src="img1.png" alt="APEAJAL - Congreso del Aguacate Jalisco">
+        </div>
+    </div>
+</main>
+
+<footer>
+    <p>Derechos reservados © APEAJAL 2025 - Congreso del Aguacate Jalisco</p>
+</footer>
+
+<script>
+// Verificar sesión y permisos
+fetch("http://localhost:3000/api/session", {
+  credentials: "include"
+})
+.then(res => res.json())
+.then(data => {
+  if (!data.user) {
+    alert("No has iniciado sesión, redirigiendo...");
+    window.location.href = "login.html";
+    return;
+  }
+  
+  console.log("Sesión activa:", data.user);
+  document.getElementById("welcome").innerText = `${data.user.nombre} (${data.user.rol})`;
+  
+  // Verificar permisos según la página
+  const currentPage = window.location.pathname.split('/').pop();
+  const userRole = data.user.rol;
+  
+  // Definir permisos por rol
+  const permissions = {
+    'Administrador': ['main.html', 'usuarios.html', 'tipo_usuario.html', 'evento.html', 
+                     'sala.html', 'conferencia.html', 'expositores.html', 'actividades.html',
+                     'boleto.html', 'vistas_stand.html', 'asistencias.html'],
+    'Staff': ['main.html', 'boleto.html', 'asistencias.html'],
+    'Expositor': ['main.html', 'vistas_stand.html']
+  };
+  
+  // Redirigir si no tiene permisos
+  if (!permissions[userRole] || !permissions[userRole].includes(currentPage)) {
+    alert("No tienes permisos para acceder a esta página");
+    window.location.href = "main.html";
+  }
+});
+
+// Logout
+document.getElementById("logoutBtnNav").addEventListener("click", async () => {
+  await fetch("http://localhost:3000/api/logout", { method: "POST" });
+  sessionStorage.clear();
+  window.location.href = "login.html";
+});
+</script>
+</body>
+</html>

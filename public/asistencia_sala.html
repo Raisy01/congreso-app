@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Reporte de Asistencia por Sala - APEAJAL</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+    <!-- ======================= NAVBAR ======================= -->
+    <header>
+        <nav>
+            <ul>
+                <li><a href="main.html">INICIO</a></li>
+                <li><a href="#">CATÁLOGOS</a>
+                    <ul class="dropdown">
+                        <li><a href="usuarios.html">Usuarios</a></li>
+                        <li><a href="tipo_usuario.html">Tipos de Usuarios</a></li>
+                        <li><a href="evento.html">Eventos</a></li>
+                        <li><a href="sala.html">Salas</a></li>
+                        <li><a href="expositores.html">Expositores</a></li>
+                        <li><a href="actividades.html">Actividades</a></li>
+                    </ul>
+                </li>
+                <li><a href="#">MOVIMIENTOS</a>
+                    <ul class="dropdown">
+                        <li><a href="boleto.html">Boletos</a></li>
+                        <li><a href="vistas_stand.html">Vistas Stand</a></li>
+                        <li><a href="asistencias.html">Asistencias</a></li>
+                    </ul>
+                </li>
+                <li><a href="#">REPORTES</a>
+                    <ul class="dropdown">
+                        <li><a href="asistencia_sala.html">Asistencia por sala</a></li>
+                        <li><a href="ranking_expositores.html">Ranking expositores</a></li>
+                        <li><a href="tiempo_conferencias.html">Tiempo en conferencias</a></li>
+                        <li><a href="participacion_conferencias.html">Participación</a></li>
+                        <li><a href="boletos_vendidos.html">Boletos vendidos</a></li>
+                    </ul>
+                </li>
+            </ul>
+        </nav>
+        <div class="user-container">
+            <span id="welcome"></span>
+            <button id="logoutBtnNav">Cerrar sesión</button>
+        </div>
+    </header>
+
+    <!-- ======================= MAIN ======================= -->
+    <main class="form-container">
+        <h1 class="form-title">Reporte de Asistencia por Sala</h1>
+
+        <!-- FILTRO -->
+        <div id="filtro-fechas" class="form-actions">
+            <label>Desde: <input type="date" id="fechaInicio"></label>
+            <label>Hasta: <input type="date" id="fechaFin"></label>
+            <button onclick="actualizarGrafica()">Aplicar</button>
+        </div>
+
+        <!-- GRÁFICA -->
+        <div class="chart-container" style="width: 80%; margin: auto;">
+            <canvas id="asistenciaChart"></canvas>
+        </div>
+
+        <!-- TABLA -->
+        <div style="margin-top: 2rem;">
+            <table class="consulta-table" id="tabla-asistencia">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Sala</th>
+                        <th>Asistencia</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-asistencia"></tbody>
+            </table>
+        </div>
+    </main>
+
+    <!-- ======================= SCRIPT ======================= -->
+    <script>
+        // Variables globales
+        let asistencias = [];
+        let fechasDisponibles = [];
+        let salasDisponibles = [];
+
+        // Elementos DOM
+        const ctx = document.getElementById('asistenciaChart').getContext('2d');
+        const fechaInicioInput = document.getElementById('fechaInicio');
+        const fechaFinInput = document.getElementById('fechaFin');
+        const tbody = document.getElementById('tbody-asistencia');
+
+        // ================== Cargar asistencias ==================
+        function cargarAsistencias() {
+            return fetch("http://localhost:3000/api/asistencia")
+                .then(res => res.json())
+                .then(data => {
+                    asistencias = data;
+
+                    const fechas = new Set();
+                    const salas = new Set();
+                    const datos = {};
+
+                    data.forEach(item => {
+                        fechas.add(item.fecha);
+                        salas.add(item.sala);
+                        if (!datos[item.sala]) datos[item.sala] = {};
+                        datos[item.sala][item.fecha] = item.asistencia;
+                    });
+
+                    fechasDisponibles = Array.from(fechas).sort();
+                    salasDisponibles = Array.from(salas);
+
+                    const colores = [
+                        'rgba(54, 162, 235, 0.7)',
+                        'rgba(255, 99, 132, 0.7)',
+                        'rgba(255, 206, 86, 0.7)',
+                        'rgba(75, 192, 192, 0.7)',
+                        'rgba(153, 102, 255, 0.7)',
+                        'rgba(255, 159, 64, 0.7)'
+                    ];
+
+                    const datasets = salasDisponibles.map((sala, i) => ({
+                        label: sala,
+                        data: fechasDisponibles.map(f => datos[sala][f] || 0),
+                        backgroundColor: colores[i % colores.length]
+                    }));
+
+                    chart.data.labels = fechasDisponibles;
+                    chart.data.datasets = datasets;
+                    chart.update();
+
+                    // Rellenar tabla
+                    llenarTabla(asistencias);
+                });
+        }
+
+        // ================== Gráfica ==================
+        const chart = new Chart(ctx, {
+            type: 'bar',
+            data: { labels: [], datasets: [] },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { position: 'top' },
+                    title: { display: true, text: 'Asistencia por Sala y Día' }
+                }
+            }
+        });
+
+        // ================== Filtro ==================
+        function actualizarGrafica() {
+            const inicio = fechaInicioInput.value;
+            const fin = fechaFinInput.value;
+
+            if (!Array.isArray(asistencias)) {
+                console.error("⚠️ asistencias no es un arreglo:", asistencias);
+                return;
+            }
+
+            let fechasSeleccionadas = fechasDisponibles;
+            if (inicio && fin) {
+                fechasSeleccionadas = fechasDisponibles.filter(f => f >= inicio && f <= fin);
+            }
+
+            chart.data.labels = fechasSeleccionadas;
+            chart.data.datasets.forEach(ds => {
+                ds.data = fechasSeleccionadas.map(fecha => {
+                    const asistenciaSala = asistencias.find(a => a.fecha === fecha && a.sala === ds.label);
+                    return asistenciaSala ? asistenciaSala.asistencia : 0;
+                });
+            });
+            chart.update();
+
+            // Filtrado para la tabla
+            const filtradas = asistencias.filter(a => {
+                return (!inicio || a.fecha >= inicio) && (!fin || a.fecha <= fin);
+            });
+            llenarTabla(filtradas);
+        }
+
+
+        // ================== Tabla ==================
+        function llenarTabla(datos) {
+            tbody.innerHTML = '';
+            if (datos.length === 0) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = '<td colspan="3" style="text-align:center;">No hay registros</td>';
+                tbody.appendChild(tr);
+            } else {
+                datos.forEach(a => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `<td>${a.fecha}</td><td>${a.sala}</td><td>${a.asistencia}</td>`;
+                    tbody.appendChild(tr);
+                });
+            }
+        }
+
+        // ================== Inicializar ==================
+        document.addEventListener("DOMContentLoaded", () => {
+            cargarAsistencias();
+        });
+    </script>
+
+    <!-- ======================= CONTROL DE SESIÓN ======================= -->
+    <script>
+        fetch("http://localhost:3000/api/session", { credentials: "include" })
+            .then(res => res.json())
+            .then(data => {
+                if (!data.user) {
+                    alert("No has iniciado sesión, redirigiendo...");
+                    window.location.href = "login.html";
+                    return;
+                }
+                document.getElementById("welcome").innerText = `${data.user.nombre} (${data.user.rol})`;
+
+                const currentPage = window.location.pathname.split('/').pop();
+                const userRole = data.user.rol;
+                const permissions = {
+                    'Administrador': ['main.html', 'usuarios.html', 'tipo_usuario.html', 'evento.html',
+                        'sala.html', 'conferencia.html', 'expositores.html', 'actividades.html',
+                        'boleto.html', 'vistas_stand.html', 'asistencias.html', 'asistencia_sala.html', 'ranking_expositores.html',
+                        'tiempo_conferencias.html', 'participacion_conferencias.html', 'boletos_vendidos.html'],
+                    'Staff': ['main.html', 'boleto.html', 'asistencias.html', 'asistencia_sala.html', 'ranking_expositores.html',
+                        'tiempo_conferencias.html', 'participacion_conferencias.html', 'boletos_vendidos.html'],
+                    'Expositor': ['main.html', 'vistas_stand.html']
+                };
+
+                if (!permissions[userRole] || !permissions[userRole].includes(currentPage)) {
+                    alert("No tienes permisos para acceder a esta página");
+                    window.location.href = "main.html";
+                }
+            });
+
+        document.getElementById("logoutBtnNav").addEventListener("click", async () => {
+            await fetch("http://localhost:3000/api/logout", { method: "POST" });
+            sessionStorage.clear();
+            window.location.href = "login.html";
+        });
+    </script>
+</body>
+
+</html>

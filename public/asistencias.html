@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Control de Entradas y Salidas</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+    <!-- ======================= CABECERA CON MENÚ ======================= -->
+    <header>
+        <nav>
+            <ul>
+                <li><a href="main.html">INICIO</a></li>
+                <li><a href="#">CATÁLOGOS</a>
+                    <ul class="dropdown">
+                        <li><a href="usuarios.html">Usuarios</a></li>
+                        <li><a href="tipo_usuario.html">Tipos de Usuarios</a></li>
+                        <li><a href="evento.html">Eventos</a></li>
+                        <li><a href="sala.html">Salas</a></li>
+                        <li><a href="expositores.html">Expositores</a></li>
+                        <li><a href="actividades.html">Actividades</a></li>
+                    </ul>
+                </li>
+                <li><a href="#">MOVIMIENTOS</a>
+                    <ul class="dropdown">
+                        <li><a href="boleto.html">Boletos</a></li>
+                        <li><a href="vistas_stand.html">Vistas Stand</a></li>
+                        <li><a href="asistencias.html">Asistencias</a></li>
+                    </ul>
+                </li>
+                <li><a href="#">REPORTES</a>
+                    <ul class="dropdown">
+                        <li><a href="asistencia_sala.html">Asistencia por sala</a></li>
+                        <li><a href="ranking_expositores.html">Ranking expositores</a></li>
+                        <li><a href="tiempo_conferencias.html">Tiempo en conferencias</a></li>
+                        <li><a href="participacion_conferencias.html">Participación</a></li>
+                        <li><a href="boletos_vendidos.html">Boletos vendidos</a></li>
+                    </ul>
+                </li>
+            </ul>
+        </nav>
+        
+        <div class="user-container">
+            <span id="welcome"></span>
+            <button id="logoutBtnNav">Cerrar sesión</button>
+        </div>
+    </header>
+
+    <!-- ======================= CONTENIDO PRINCIPAL ======================= -->
+    <main class="form-container">
+        <h1 class="form-title">Control de Asistencias a Conferencias</h1>
+
+        <form id="form-control">
+            <div class="form-group">
+                <label for="folio" class="required-field">Folio del Boleto</label>
+                <input type="text" id="folio" placeholder="Ej: B001" required>
+                <span class="validation-message">Este campo es obligatorio</span>
+            </div>
+
+            <div class="form-group">
+                <label>Usuario:</label>
+                <input type="text" id="info_usuario" readonly class="readonly-field" placeholder="Busque un folio para ver la información">
+            </div>
+
+            <div class="form-group">
+                <label for="id_conferencia" class="required-field">Conferencia</label>
+                <select id="id_conferencia" required>
+                    <option value="">Cargando conferencias...</option>
+                </select>
+                <span class="validation-message">Seleccione una conferencia</span>
+            </div>
+
+            <div class="form-group">
+                <label>Estado:</label>
+                <input type="text" id="estado" readonly class="readonly-field" value="No verificado">
+            </div>
+
+            <div class="form-actions">
+                <button type="button" id="btn-buscar" style="background-color: #007bff;">Buscar Estado</button>
+                <button type="button" id="btn-entrada" disabled>Registrar Entrada</button>
+                <button type="button" id="btn-salida" style="background-color: #dc3545;" disabled>Registrar Salida</button>
+            </div>
+        </form>
+
+        <h2 class="form-title">Historial Reciente</h2>
+        <table class="consulta-table" id="tabla-historial">
+            <thead>
+                <tr>
+                    <th>Folio</th>
+                    <th>Nombre</th>
+                    <th>Conferencia</th>
+                    <th>Acción</th>
+                    <th>Fecha y Hora</th>
+                </tr>
+            </thead>
+            <tbody id="tbody-historial"></tbody>
+        </table>
+    </main>
+
+    <script>
+        let usuarioActual = null;
+        let conferenciaActual = null;
+        let estadoActual = null;
+
+        const folioInput = document.getElementById('folio');
+        const infoUsuarioInput = document.getElementById('info_usuario');
+        const conferenciaSelect = document.getElementById('id_conferencia');
+        const estadoInput = document.getElementById('estado');
+        const btnBuscar = document.getElementById('btn-buscar');
+        const btnEntrada = document.getElementById('btn-entrada');
+        const btnSalida = document.getElementById('btn-salida');
+        const tbodyHistorial = document.getElementById('tbody-historial');
+
+        function cargarConferencias() {
+            fetch('http://localhost:3000/api/conferencias/disponibles')
+                .then(res => res.json())
+                .then(data => {
+                    conferenciaSelect.innerHTML = '<option value="">Seleccione una conferencia</option>';
+                    data.forEach(conf => {
+                        const option = document.createElement('option');
+                        option.value = conf.id;
+                        const fechaInicio = new Date(conf.fecha_inicio).toLocaleString();
+                        option.textContent = `${conf.descripcion} (${fechaInicio}) - ${conf.nombre_sala}`;
+                        conferenciaSelect.appendChild(option);
+                    });
+                })
+                .catch(err => {
+                    console.error("Error cargando conferencias:", err);
+                    conferenciaSelect.innerHTML = '<option value="">Error al cargar conferencias</option>';
+                });
+        }
+
+        function buscarUsuarioPorFolio() {
+            const folio = folioInput.value.trim();
+            if (!folio) {
+                alert("Por favor ingrese un folio");
+                return;
+            }
+            
+            fetch(`http://localhost:3000/api/boletos/usuarioPorFolio/${folio}`)
+                .then(res => {
+                    if (!res.ok) {
+                        return res.json().then(data => {
+                            throw new Error(data.error || 'Error al buscar usuario');
+                        });
+                    }
+                    return res.json();
+                })
+                .then(data => {
+                    usuarioActual = data;
+                    infoUsuarioInput.value = `${data.nombre} (ID: ${data.id_usuario})`;
+                    if (conferenciaSelect.value) {
+                        verificarEstado();
+                    }
+                })
+                .catch(err => {
+                    console.error("Error buscando usuario:", err);
+                    alert("Error: " + err.message);
+                    usuarioActual = null;
+                    infoUsuarioInput.value = "";
+                });
+        }
+
+        function verificarEstado() {
+            if (!usuarioActual || !conferenciaSelect.value) {
+                alert("Por favor complete ambos campos: folio y conferencia");
+                return;
+            }
+            
+            const idUsuario = usuarioActual.id_usuario;
+            const idConferencia = conferenciaSelect.value;
+            
+            fetch(`http://localhost:3000/api/asistencia/estado/${idUsuario}/${idConferencia}`)
+                .then(res => res.json())
+                .then(data => {
+                    estadoActual = data.estado;
+                    
+                    if (estadoActual === 'libre') {
+                        estadoInput.value = "Libre - Puede registrar entrada";
+                        estadoInput.style.color = "green";
+                        btnEntrada.disabled = false;
+                        btnSalida.disabled = true;
+                    } else {
+                        estadoInput.value = "Ocupado - Puede registrar salida";
+                        estadoInput.style.color = "red";
+                        btnEntrada.disabled = true;
+                        btnSalida.disabled = false;
+                    }
+                })
+                .catch(err => {
+                    console.error("Error verificando estado:", err);
+                    alert("Error al verificar estado de asistencia");
+                });
+        }
+
+        // 🔹 NUEVA FUNCIÓN PARA LIMPIAR FORMULARIO
+        function limpiarFormulario() {
+            usuarioActual = null;
+            conferenciaActual = null;
+            estadoActual = null;
+            folioInput.value = "";
+            infoUsuarioInput.value = "";
+            conferenciaSelect.value = "";
+            estadoInput.value = "No verificado";
+            estadoInput.style.color = "black";
+            btnEntrada.disabled = true;
+            btnSalida.disabled = true;
+        }
+
+        function registrarEntrada() {
+            if (!usuarioActual || !conferenciaSelect.value) {
+                alert("Datos incompletos");
+                return;
+            }
+            
+            const datos = {
+                id_usuario: usuarioActual.id_usuario,
+                id_conferencia: conferenciaSelect.value
+            };
+            
+            fetch('http://localhost:3000/api/asistencia/entrada', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(datos)
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    alert("Error: " + data.error);
+                } else {
+                    alert("Entrada registrada correctamente");
+                    cargarHistorial();
+                    limpiarFormulario(); // 🔹 limpiar después de registrar
+                }
+            })
+            .catch(err => {
+                console.error("Error registrando entrada:", err);
+                alert("Error al registrar entrada");
+            });
+        }
+
+        function registrarSalida() {
+            if (!usuarioActual || !conferenciaSelect.value) {
+                alert("Datos incompletos");
+                return;
+            }
+            
+            const datos = {
+                id_usuario: usuarioActual.id_usuario,
+                id_conferencia: conferenciaSelect.value
+            };
+            
+            fetch('http://localhost:3000/api/asistencia/salida', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(datos)
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    alert("Error: " + data.error);
+                } else {
+                    alert("Salida registrada correctamente");
+                    cargarHistorial();
+                    limpiarFormulario(); // 🔹 limpiar después de registrar
+                }
+            })
+            .catch(err => {
+                console.error("Error registrando salida:", err);
+                alert("Error al registrar salida");
+            });
+        }
+
+        function cargarHistorial() {
+            fetch('http://localhost:3000/api/asistencia/historial')
+                .then(res => res.json())
+                .then(data => {
+                    tbodyHistorial.innerHTML = '';
+                    
+                    if (data.length === 0) {
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = '<td colspan="5" style="text-align:center;">No hay registros de asistencia</td>';
+                        tbodyHistorial.appendChild(tr);
+                        return;
+                    }
+                    
+                    data.forEach(item => {
+                        const tr = document.createElement('tr');
+                        const fechaHora = new Date(item.fecha_entrada).toLocaleString();
+                        const accion = item.estado === 'entrada' ? 'Entrada' : 'Salida';
+                        
+                        tr.innerHTML = `
+                            <td>${item.folio || 'N/A'}</td>
+                            <td>${item.nombre_usuario}</td>
+                            <td>${item.conferencia}</td>
+                            <td>${accion}</td>
+                            <td>${fechaHora}</td>
+                        `;
+                        tbodyHistorial.appendChild(tr);
+                    });
+                })
+                .catch(err => {
+                    console.error("Error cargando historial:", err);
+                    tbodyHistorial.innerHTML = '<tr><td colspan="5" style="text-align:center;">Error al cargar historial</td></tr>';
+                });
+        }
+
+        btnBuscar.addEventListener('click', function() {
+            if (!conferenciaSelect.value) {
+                alert("Por favor seleccione una conferencia primero");
+                return;
+            }
+            
+            if (!usuarioActual) {
+                buscarUsuarioPorFolio();
+            } else {
+                verificarEstado();
+            }
+        });
+
+        btnEntrada.addEventListener('click', registrarEntrada);
+        btnSalida.addEventListener('click', registrarSalida);
+
+        conferenciaSelect.addEventListener('change', function() {
+            estadoInput.value = "No verificado";
+            estadoInput.style.color = "black";
+            btnEntrada.disabled = true;
+            btnSalida.disabled = true;
+            if (usuarioActual) {
+                verificarEstado();
+            }
+        });
+
+        folioInput.addEventListener('input', function() {
+            usuarioActual = null;
+            infoUsuarioInput.value = "";
+            estadoInput.value = "No verificado";
+            estadoInput.style.color = "black";
+            btnEntrada.disabled = true;
+            btnSalida.disabled = true;
+        });
+
+        document.addEventListener('DOMContentLoaded', function() {
+            cargarConferencias();
+            cargarHistorial();
+        });
+    </script>
+
+</body>
+<script>
+fetch("http://localhost:3000/api/session", {
+  credentials: "include"
+})
+.then(res => res.json())
+.then(data => {
+  if (!data.user) {
+    alert("No has iniciado sesión, redirigiendo...");
+    window.location.href = "login.html";
+    return;
+  }
+  
+  document.getElementById("welcome").innerText = `${data.user.nombre} (${data.user.rol})`;
+  
+  const currentPage = window.location.pathname.split('/').pop();
+  const userRole = data.user.rol;
+  
+  const permissions = {
+    'Administrador': ['main.html', 'usuarios.html', 'tipo_usuario.html', 'evento.html', 
+                     'sala.html', 'conferencia.html', 'expositores.html', 'actividades.html',
+                     'boleto.html', 'vistas_stand.html', 'asistencias.html'],
+    'Staff': ['main.html', 'boleto.html', 'asistencias.html'],
+    'Expositor': ['main.html', 'vistas_stand.html']
+  };
+  
+  if (!permissions[userRole] || !permissions[userRole].includes(currentPage)) {
+    alert("No tienes permisos para acceder a esta página");
+    window.location.href = "main.html";
+  }
+});
+
+document.getElementById("logoutBtnNav").addEventListener("click", async () => {
+  await fetch("http://localhost:3000/api/logout", { method: "POST" });
+  sessionStorage.clear();
+  window.location.href = "login.html";
+});
+</script>
+</html>

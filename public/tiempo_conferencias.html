@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Tiempo Promedio de Asistencia por Conferencia</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+  <!-- ======================= NAVBAR ======================= -->
+  <header>
+    <nav>
+      <ul>
+        <li><a href="main.html">INICIO</a></li>
+        <li><a href="#">CATÁLOGOS</a>
+          <ul class="dropdown">
+            <li><a href="usuarios.html">Usuarios</a></li>
+            <li><a href="tipo_usuario.html">Tipos de Usuarios</a></li>
+            <li><a href="evento.html">Eventos</a></li>
+            <li><a href="sala.html">Salas</a></li>
+            <li><a href="expositores.html">Expositores</a></li>
+            <li><a href="actividades.html">Actividades</a></li>
+          </ul>
+        </li>
+        <li><a href="#">MOVIMIENTOS</a>
+          <ul class="dropdown">
+            <li><a href="boleto.html">Boletos</a></li>
+            <li><a href="vistas_stand.html">Vistas Stand</a></li>
+            <li><a href="asistencias.html">Asistencias</a></li>
+          </ul>
+        </li>
+        <li><a href="#">REPORTES</a>
+          <ul class="dropdown">
+            <li><a href="asistencia_sala.html">Asistencia por sala</a></li>
+            <li><a href="ranking_expositores.html">Ranking expositores</a></li>
+            <li><a href="tiempo_conferencias.html">Tiempo en conferencias</a></li>
+            <li><a href="participacion_conferencias.html">Participación</a></li>
+            <li><a href="boletos_vendidos.html">Boletos vendidos</a></li>
+          </ul>
+        </li>
+      </ul>
+    </nav>
+    <div class="user-container">
+      <span id="welcome"></span>
+      <button id="logoutBtnNav">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <main class="form-container">
+    <h1 class="form-title">Tiempo Promedio de Asistencia por Conferencia</h1>
+
+    <!-- Filtro fechas -->
+    <div id="filtro-fechas" class="form-actions">
+      <label>Desde: <input type="date" id="fechaInicio"></label>
+      <label>Hasta: <input type="date" id="fechaFin"></label>
+      <button onclick="actualizarGrafica()">Aplicar</button>
+    </div>
+
+    <!-- Gráfica -->
+    <div class="chart-container" style="width: 80%; margin: auto;">
+      <canvas id="tiempoChart"></canvas>
+    </div>
+
+    <!-- Tabla -->
+    <table class="consulta-table" id="tabla-conferencias">
+      <thead>
+        <tr>
+          <th>Conferencia</th>
+          <th>Tiempo Promedio (minutos)</th>
+          <th>Asistentes</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-conferencias"></tbody>
+    </table>
+  </main>
+
+  <script>
+    let conferencias = [];
+    let tiemposDisponibles = [];
+    let asistentesDisponibles = [];
+
+    const ctx = document.getElementById('tiempoChart').getContext('2d');
+    const fechaInicioInput = document.getElementById('fechaInicio');
+    const fechaFinInput = document.getElementById('fechaFin');
+    const tbody = document.getElementById('tbody-conferencias');
+
+    // Función para truncar texto
+    function truncarTexto(texto, longitud = 20) {
+      return texto.length > longitud ? texto.slice(0, longitud) + '…' : texto;
+    }
+
+    const chart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: [],
+        datasets: [{
+          label: 'Tiempo Promedio (min)',
+          data: [],
+          backgroundColor: 'rgba(255, 159, 64, 0.7)'
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { display: false },
+          title: { display: true, text: 'Tiempo Promedio de Asistencia por Conferencia' }
+        },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+
+    function cargarConferencias() {
+      fetch("http://localhost:3000/api/tiempo_conferencia", { credentials: "include" })
+        .then(res => res.json())
+        .then(data => {
+          conferencias = data.map(d => d.conferencia);
+          tiemposDisponibles = data.map(d => parseFloat(d.tiempo_promedio_minutos));
+          asistentesDisponibles = data.map(d => d.asistencia);
+
+          // Llenar tabla y gráfica
+          actualizarGraficaTablaYChart(data);
+        })
+        .catch(err => {
+          console.error("Error al cargar conferencias:", err);
+          tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;">Error al cargar datos</td></tr>';
+        });
+    }
+
+
+    function actualizarGrafica() {
+      const inicio = fechaInicioInput.value;
+      const fin = fechaFinInput.value;
+
+      fetch("http://localhost:3000/api/tiempo_conferencia", { credentials: "include" })
+        .then(res => res.json())
+        .then(data => {
+          let filtradas = data;
+          if (inicio && fin) {
+            filtradas = data.filter(d => d.fecha >= inicio && d.fecha <= fin);
+          }
+
+          conferencias = filtradas.map(d => d.conferencia);
+          tiemposDisponibles = filtradas.map(d => parseFloat(d.tiempo_promedio_minutos));
+          asistentesDisponibles = filtradas.map(d => d.asistencia);
+
+          actualizarGraficaTablaYChart(filtradas);
+        });
+    }
+
+    // Función para actualizar tanto la tabla como la gráfica
+    function actualizarGraficaTablaYChart(datos) {
+      // Tabla
+      tbody.innerHTML = '';
+      if (datos.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;">No hay registros</td></tr>';
+      } else {
+        datos.forEach(d => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td title="${d.conferencia}">${truncarTexto(d.conferencia)}</td>
+                      <td>${parseFloat(d.tiempo_promedio_minutos).toFixed(2)}</td>
+                      <td>${d.asistencia}</td>`;
+          tbody.appendChild(tr);
+        });
+      }
+
+      // Gráfica
+      chart.data.labels = datos.map(d => truncarTexto(d.conferencia));
+      chart.data.datasets[0].data = datos.map(d => parseFloat(d.tiempo_promedio_minutos));
+      chart.update();
+    }
+
+    // ================== Control de sesión ==================
+    fetch("http://localhost:3000/api/session", { credentials: "include" })
+      .then(res => res.json())
+      .then(data => {
+        if (!data.user) {
+          alert("No has iniciado sesión");
+          window.location.href = "login.html";
+          return;
+        }
+        document.getElementById("welcome").innerText = `${data.user.nombre} (${data.user.rol})`;
+      });
+
+    document.getElementById("logoutBtnNav").addEventListener("click", async () => {
+      await fetch("http://localhost:3000/api/logout", { method: "POST" });
+      sessionStorage.clear();
+      window.location.href = "login.html";
+    });
+
+    document.addEventListener("DOMContentLoaded", cargarConferencias);
+  </script>
+
+  <!-- ======================= CONTROL DE SESIÓN ======================= -->
+  <script>
+    fetch("http://localhost:3000/api/session", { credentials: "include" })
+      .then(res => res.json())
+      .then(data => {
+        if (!data.user) {
+          alert("No has iniciado sesión, redirigiendo...");
+          window.location.href = "login.html";
+          return;
+        }
+        document.getElementById("welcome").innerText = `${data.user.nombre} (${data.user.rol})`;
+
+        const currentPage = window.location.pathname.split('/').pop();
+        const userRole = data.user.rol;
+        const permissions = {
+          'Administrador': ['main.html', 'usuarios.html', 'tipo_usuario.html', 'evento.html',
+            'sala.html', 'conferencia.html', 'expositores.html', 'actividades.html',
+            'boleto.html', 'vistas_stand.html', 'asistencias.html', 'asistencia_sala.html', 'ranking_expositores.html',
+            'tiempo_conferencias.html', 'participacion_conferencias.html', 'boletos_vendidos.html'],
+          'Staff': ['main.html', 'boleto.html', 'asistencias.html', 'asistencia_sala.html', 'ranking_expositores.html',
+            'tiempo_conferencias.html', 'participacion_conferencias.html', 'boletos_vendidos.html'],
+          'Expositor': ['main.html', 'vistas_stand.html']
+        };
+
+        if (!permissions[userRole] || !permissions[userRole].includes(currentPage)) {
+          alert("No tienes permisos para acceder a esta página");
+          window.location.href = "main.html";
+        }
+      });
+
+    document.getElementById("logoutBtnNav").addEventListener("click", async () => {
+      await fetch("http://localhost:3000/api/logout", { method: "POST" });
+      sessionStorage.clear();
+      window.location.href = "login.html";
+    });
+  </script>
+</body>
+
+</html>

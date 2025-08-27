@@ -1,0 +1,686 @@
+/* ESTILOS BASE */
+body {
+    margin: 0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: #f5f5f5;
+    color: #333;
+    line-height: 1.6;
+}
+
+/* BARRA DE NAVEGACIÓN (compartida en todas las páginas) */
+header {
+    display: flex; /* Esto habilita la alineación en una fila */
+    justify-content: space-between; /* Empuja el menú y el .user-container a extremos opuestos */
+    align-items: center; /* Alinea los elementos al centro verticalmente */
+    /* Mantén los demás estilos de color y sombra */
+    background: linear-gradient(135deg, #2c8437, #4CAF50);
+    padding: 1rem 20px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+nav {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+nav ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    justify-content: center;
+}
+
+nav ul li {
+    position: relative;
+}
+
+nav ul li a {
+    color: white;
+    text-decoration: none;
+    padding: 0.8rem 1.5rem;
+    display: block;
+    font-weight: 600;
+    font-size: 1.1rem;
+    transition: all 0.3s ease;
+}
+
+nav ul li:hover {
+    background-color: rgba(0, 0, 0, 0.1);
+}
+
+nav ul li a:hover {
+    transform: translateY(-2px);
+}
+
+.dropdown {
+    display: none;
+    position: absolute;
+    background-color: white;
+    min-width: 220px;
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+    border-radius: 0 0 5px 5px;
+    z-index: 1000;
+    top: 100%;
+    left: 0;
+}
+
+nav ul li:hover .dropdown {
+    display: block;
+}
+
+.dropdown li {
+    border-bottom: 1px solid #eee;
+}
+
+.dropdown li:last-child {
+    border-bottom: none;
+}
+
+.dropdown li a {
+    color: #333;
+    padding: 0.8rem 1.2rem;
+    font-weight: 500;
+    font-size: 1rem;
+}
+
+.dropdown li a:hover {
+    background-color: #f0f0f0;
+    color: #2c8437;
+    transform: none;
+    padding-left: 1.4rem;
+}
+
+/* CONTENIDO PRINCIPAL */
+main {
+    width: 90%;
+    max-width: 1200px;
+    margin: 2rem auto;
+    min-height: 70vh;
+}
+
+/* PIE DE PÁGINA (compartido) */
+footer {
+    background-color: #333;
+    color: white;
+    text-align: center;
+    padding: 1.5rem 0;
+    margin-top: 2rem;
+}
+
+/* ESTILOS PARA EL DASHBOARD */
+.dashboard-header {
+    text-align: center;
+    margin-bottom: 2rem;
+}
+
+.logo-container img {
+    max-width: 300px;
+    height: auto;
+    margin-bottom: 1rem;
+}
+
+.dashboard-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 2rem;
+}
+
+.card {
+    background-color: white;
+    border-radius: 8px;
+    padding: 1.5rem;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+}
+
+.card h3 {
+    color: #2c8437;
+    margin-bottom: 1rem;
+    font-size: 1.2rem;
+}
+
+/* ESTILOS PARA IMÁGENES PRINCIPALES */
+.main-title {
+    color: #2c8437;
+    text-align: center;
+    margin-bottom: 1.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid #2c8437;
+}
+
+.image-container {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 2rem;
+    margin: 2rem 0;
+}
+
+.image-container img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    transition: transform 0.3s;
+}
+
+.image-container img:hover {
+    transform: scale(1.03);
+}
+
+/* ESTILOS PARA TODOS LOS FORMULARIOS */
+.form-container {
+    max-width: 800px;
+    margin: 2rem auto;
+    padding: 2rem;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+.form-title {
+    color: #2c8437;
+    text-align: center;
+    margin-bottom: 1.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid #2c8437;
+}
+
+.tabs {
+    display: flex;
+    border-bottom: 2px solid #ddd;
+    margin-bottom: 1.5rem;
+}
+
+.tab-link {
+    cursor: pointer;
+    padding: 0.8rem 1.5rem;
+    background-color: #f1f1f1;
+    border: none;
+    border-radius: 5px 5px 0 0;
+    margin-right: 0.5rem;
+    font-weight: bold;
+    color: #555;
+    transition: all 0.3s;
+}
+
+.tab-link:hover {
+    background-color: #e0e0e0;
+}
+
+.tab-link.active {
+    background-color: #2c8437;
+    color: white;
+}
+
+.tab-content {
+    display: none;
+    padding: 1.5rem 0;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+/* ESTILOS COMUNES PARA FORMULARIOS */
+.form-group {
+    margin-bottom: 1.5rem;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: bold;
+    color: #444;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+    width: 100%;
+    padding: 0.8rem;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 1rem;
+    transition: border 0.3s;
+    box-sizing: border-box;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+    border-color: #2c8437;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(44, 132, 55, 0.1);
+}
+
+.form-group input[type="datetime-local"] {
+    padding: 0.7rem;
+}
+
+.form-actions {
+    margin-top: 2rem;
+    text-align: center;
+}
+
+button {
+    background-color: #2c8437;
+    color: white;
+    border: none;
+    padding: 0.8rem 1.5rem;
+    font-size: 1rem;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+    margin: 0 0.5rem;
+}
+
+button:hover {
+    background-color: #246b2e;
+}
+
+button.secondary {
+    background-color: #6c757d;
+}
+
+button.secondary:hover {
+    background-color: #5a6268;
+}
+
+/* ESTILOS PARA TABLAS DE CONSULTA */
+.consulta-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 1.5rem;
+    font-size: 0.95rem;
+}
+
+.consulta-table th {
+    background-color: #2c8437;
+    color: white;
+    padding: 1rem;
+    text-align: left;
+}
+
+.consulta-table td {
+    padding: 1rem;
+    border: 1px solid #ddd;
+}
+
+.consulta-table tr:nth-child(even) {
+    background-color: #f9f9f9;
+}
+
+.consulta-table tr:hover {
+    background-color: #f1f1f1;
+}
+
+
+/* VALIDACIÓN */
+input:invalid {
+    border-color: #dc3545;
+}
+
+.validation-message {
+    color: #dc3545;
+    font-size: 0.875rem;
+    margin-top: 0.5rem;
+    display: none;
+}
+
+input:invalid + .validation-message {
+    display: block;
+}
+
+/* Campos requeridos */
+.required-field::after {
+    content: " *";
+    color: #dc3545;
+}
+
+/* ============================================= */
+/* ESTILOS PARA AUTOCOMPLETADO DE USUARIOS       */
+/* ============================================= */
+
+/* Contenedor de sugerencias (debajo del input) */
+.sugerencias-container {
+    position: relative;
+    width: 100%;
+}
+
+/* Lista de sugerencias */
+.lista-sugerencias {
+    position: absolute;
+    z-index: 1000;
+    width: 100%;
+    max-height: 200px;
+    overflow-y: auto;
+    background: white;
+    border: 1px solid #ddd;
+    border-top: none;
+    border-radius: 0 0 4px 4px;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    margin-top: -4px; /* Para que quede pegado al input */
+}
+
+/* Items de sugerencia */
+.sugerencia-item {
+    padding: 8px 12px;
+    cursor: pointer;
+    border-bottom: 1px solid #eee;
+    font-size: 0.95rem;
+    transition: background-color 0.2s;
+}
+
+.sugerencia-item:last-child {
+    border-bottom: none;
+}
+
+.sugerencia-item:hover {
+    background-color: #f5f5f5;
+    color: #2c8437;
+}
+
+/* Estilo para el texto coincidente */
+.coincidencia {
+    font-weight: bold;
+    color: #246b2e;
+}
+
+/* Input cuando hay sugerencias visibles */
+.input-con-sugerencias {
+    border-radius: 4px 4px 0 0 !important;
+    border-bottom: 1px solid #ddd !important;
+    box-shadow: none !important;
+}
+
+/* Estilos responsivos para el autocompletado */
+@media (max-width: 768px) {
+    .lista-sugerencias {
+        max-height: 150px;
+    }
+    
+    .sugerencia-item {
+        padding: 10px 8px;
+        font-size: 0.9rem;
+    }
+}
+
+/* Contenedor de usuario */
+/* BARRA DE NAVEGACIÓN (compartida en todas las páginas) */
+header {
+    background: linear-gradient(135deg, #2c8437, #4CAF50);
+    padding: 1rem 0;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    position: relative; /* ¡Esto es lo que faltaba! */
+}
+
+/* Agrega el siguiente código al final de tu styles.css si no lo tienes */
+.user-container {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    color: white;
+    font-weight: bold;
+    font-size: 1rem;
+    white-space: nowrap;
+}
+
+#welcome {
+    color: white;
+    padding: 8px 16px;
+    font-weight: bold;
+    font-size: 1rem;
+}
+
+#logoutBtnNav {
+    background-color: transparent;
+    border: 2px solid white;
+    color: white;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: background-color 0.3s, color 0.3s;
+}
+
+#logoutBtnNav:hover {
+    background-color: white;
+    color: #4CAF50;
+}
+
+
+.readonly-field {
+    background-color: #f8f9fa;
+    cursor: not-allowed;
+}
+
+.alert-warning {
+    background-color: #fff3cd;
+    border: 1px solid #ffeaa7;
+    color: #856404;
+    padding: 10px;
+    border-radius: 4px;
+    margin-bottom: 15px;
+}
+
+/* ============================================= */
+/* ESTILOS PARA LOGIN - Diseño v2 */
+/* ============================================= */
+body.login-v2 {
+  background: linear-gradient(135deg, #2e7d32, #1b5e20);
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.login-container-v2 {
+  background-color: white;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  width: 100%;
+  max-width: 420px;
+  overflow: hidden;
+}
+
+.login-header-v2 {
+  background-color: #f3f3f3;
+  color: rgb(0, 0, 0);
+  padding: 25px;
+  text-align: center;
+}
+
+.login-header-v2 h1 {
+  font-size: 24px;
+  margin-bottom: 8px;
+}
+
+.login-header-v2 p {
+  font-size: 14px;
+  opacity: 0.9;
+}
+
+.logo-container-v2 {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 15px;
+}
+
+.logo-v2 {
+  height: 90px;
+  margin: 0 10px;
+}
+
+.login-form-v2 {
+  padding: 25px;
+}
+
+.form-group-v2 {
+  margin-bottom: 20px;
+  width: 100%;
+  /* ===== Cambio aquí ===== */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* ====================== */
+}
+
+.form-group-v2 label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 500;
+  color: #333;
+}
+
+.form-group-v2 input {
+  width: 100%;
+  max-width: 300px; /* Limita el ancho del input para que no se vea tan grande en pantallas anchas */
+  padding: 14px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 16px;
+  transition: border-color 0.3s;
+}
+
+.form-group-v2 input:focus {
+  border-color: #4caf50;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.2);
+}
+
+.btn-login-v2 {
+  width: 100%;
+  padding: 14px;
+  background-color: #4caf50;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.3s;
+}
+
+.btn-login-v2:hover {
+  background-color: #388e3c;
+}
+
+.btn-login-v2:active {
+  transform: translateY(1px);
+}
+
+.message-v2 {
+  margin-top: 20px;
+  padding: 12px;
+  border-radius: 6px;
+  text-align: center;
+  font-size: 14px;
+  display: none;
+}
+
+.error-v2 {
+  background-color: #ffebee;
+  color: #d32f2f;
+  border: 1px solid #f44336;
+}
+
+.success-v2 {
+  background-color: #e8f5e9;
+  color: #2e7d32;
+  border: 1px solid #4caf50;
+}
+
+.loading-v2 {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 3px solid rgba(255,255,255,.3);
+  border-radius: 50%;
+  border-top-color: #fff;
+  animation: spin 1s ease-in-out infinite;
+  margin-right: 10px;
+  vertical-align: middle;
+}
+
+/* ESTILOS RESPONSIVOS */
+@media (max-width: 768px) {
+    header {
+        flex-direction: column; /* Apila el menú y el botón de sesión verticalmente */
+        align-items: center; /* Centra los elementos */
+    }
+    nav ul {
+        flex-direction: column;
+        align-items: center;
+        width: 100%;
+    }
+
+    nav ul li {
+        width: 100%;
+        text-align: center;
+    }
+
+    .dropdown {
+        position: static;
+        width: 100%;
+    }
+
+    .form-container {
+        padding: 1.5rem;
+        margin: 1rem;
+    }
+
+    .tabs {
+        flex-direction: column;
+    }
+
+    .tab-link {
+        border-radius: 0;
+        margin-right: 0;
+        margin-bottom: 0.5rem;
+    }
+
+    .image-container {
+        flex-direction: column;
+        align-items: center;
+        gap: 1rem;
+    }
+
+    /* Tablas responsivas */
+    .consulta-table {
+        display: block;
+        overflow-x: auto;
+    }
+
+    .consulta-table td {
+        white-space: nowrap;
+    }
+    
+    .user-container {
+        margin-top: 1rem; /* Añade un espacio superior para separarlo */
+        width: 100%;
+        justify-content: center; /* Centra el texto y el botón horizontalmente */
+    }
+}
+
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.footer-v2 {
+  text-align: center;
+  margin-top: 20px;
+  color: #666;
+  font-size: 12px;
+}
+

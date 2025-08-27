@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Visita Stand</title>
+    <link rel="stylesheet" href="styles.css">
+
+</head>
+
+
+<body>
+<header>
+    <nav>
+        <ul>
+            <li><a href="main.html">INICIO</a></li>
+            <li><a href="#">CATÁLOGOS</a>
+                <ul class="dropdown">
+                    <li><a href="tipo_usuario.html">Tipos de Usuarios</a></li>
+                    <li><a href="evento.html">Eventos</a></li>
+                    <li><a href="sala.html">Salas</a></li>
+                    <li><a href="conferencia.html">Conferencias</a></li>
+                    <li><a href="expositores.html">Expositores</a></li>
+                    <li><a href="actividades.html">Actividades</a></li>
+                </ul>
+            </li>
+            <li><a href="#">MOVIMIENTOS</a>
+                <ul class="dropdown">
+                    <li><a href="boleto.html">Boletos</a></li>
+                    <li><a href="vistas_stand.html">Vistas Stand</a></li>
+                    <li><a href="asistencias.html">Asistencias</a></li>
+                </ul>
+            </li>
+            <li><a href="#">REPORTES</a>
+                <ul class="dropdown">
+                    <li><a href="asistencia_sala.html">Asistencia por sala</a></li>
+                    <li><a href="ranking_expositores.html">Ranking expositores</a></li>
+                    <li><a href="tiempo_conferencias.html">Tiempo en conferencias</a></li>
+                    <li><a href="participacion_conferencias.html">Participación</a></li>
+                    <li><a href="boletos_vendidos.html">Boletos vendidos</a></li>
+                </ul>
+            </li>
+        </ul>
+    </nav>
+    <div class="user-container">
+        <span id="welcome"></span>
+        <button id="logoutBtnNav">Cerrar sesión</button>
+    </div>
+</header>
+
+    <!-- ======================= CONTENIDO PRINCIPAL ======================= -->
+<main class="form-container">
+    <h1 class="form-title">Visita Stand</h1>
+
+    <!-- ========== REGISTRO ========== -->
+    <form id="form-visita">
+        <!-- Campo: Folio -->
+        <div class="form-group">
+            <label for="folio" class="required-field">Folio del Boleto</label>
+            <input type="text" id="folio" placeholder="Ingresa el folio del boleto" required>
+        </div>
+
+        <!-- Botón para guardar -->
+        <div class="form-actions">
+            <button type="submit">Registrar Visita</button>
+        </div>
+    </form>
+
+    <!-- ========== TABLA DE CONSULTA ========== -->
+    <h2 class="form-title">Lista de Visitas</h2>
+    <table class="consulta-table" id="tabla-visitas">
+        <thead>
+            <tr>
+                <th>Folio</th>
+                <th>Usuario</th>
+                <th>Expositor</th>
+                <th>Fecha y Hora</th>
+            </tr>
+        </thead>
+        <tbody id="tbody-visitas">
+        </tbody>
+    </table>
+</main>
+
+<script>
+// Cargar visitas al iniciar la página
+document.addEventListener('DOMContentLoaded', function() {
+    cargarVisitas();
+});
+
+// Función para cargar las visitas en la tabla
+function cargarVisitas() {
+    fetch('http://localhost:3000/api/visitas_stand', { credentials: 'include' })
+        .then(response => response.json())
+        .then(data => {
+            const tbody = document.getElementById('tbody-visitas');
+            tbody.innerHTML = '';
+            
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center;">No hay visitas registradas</td></tr>';
+                return;
+            }
+            
+            data.forEach(visita => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${visita.folio}</td>
+                    <td>${visita.nombre_usuario}</td>
+                    <td>${visita.nombre_expositor}</td>
+                    <td>${formatFecha(visita.fecha)}</td>
+                `;
+                tbody.appendChild(row);
+            });
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error al cargar las visitas');
+        });
+}
+
+// Manejar envío del formulario
+document.getElementById('form-visita').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const folio = document.getElementById('folio').value.trim();
+    
+    if (!folio) {
+        alert('Por favor ingresa un folio');
+        return;
+    }
+    
+    // Enviar solo el folio al servidor
+    fetch('http://localhost:3000/api/visitas_stand', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folio: folio })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            alert('Error: ' + data.error);
+        } else {
+            alert(data.mensaje);
+            // Limpiar formulario y recargar tabla
+            document.getElementById('folio').value = '';
+            cargarVisitas();
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error al registrar la visita');
+    });
+});
+
+// Función para formatear fechas
+                
+function formatFecha(fechaString) {
+    if (!fechaString) return 'N/A';
+    const fecha = new Date(fechaString);
+    return fecha.toLocaleString('es-MX', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+    });
+}
+
+</script>
+
+</body>
+<script>
+// Verificar sesión y permisos
+fetch("http://localhost:3000/api/session", {
+  credentials: "include"
+})
+.then(res => res.json())
+.then(data => {
+  if (!data.user) {
+    alert("No has iniciado sesión, redirigiendo...");
+    window.location.href = "login.html";
+    return;
+  }
+  
+  console.log("Sesión activa:", data.user);
+  document.getElementById("welcome").innerText = `${data.user.nombre} (${data.user.rol})`;
+  
+  // Verificar permisos según la página
+  const currentPage = window.location.pathname.split('/').pop();
+  const userRole = data.user.rol;
+  
+  // Definir permisos por rol
+  const permissions = {
+    'Administrador': ['main.html', 'usuarios.html', 'tipo_usuario.html', 'evento.html', 
+                     'sala.html', 'conferencia.html', 'expositores.html', 'actividades.html',
+                     'boleto.html', 'vistas_stand.html', 'asistencias.html'],
+    'Staff': ['main.html', 'boleto.html', 'asistencias.html'],
+    'Expositor': ['main.html', 'vistas_stand.html']
+  };
+  
+  // Redirigir si no tiene permisos
+  if (!permissions[userRole] || !permissions[userRole].includes(currentPage)) {
+    alert("No tienes permisos para acceder a esta página");
+    window.location.href = "main.html";
+  }
+});
+
+// Logout
+document.getElementById("logoutBtnNav").addEventListener("click", async () => {
+  await fetch("http://localhost:3000/api/logout", { method: "POST" });
+  sessionStorage.clear();
+  window.location.href = "login.html";
+});
+</script>
+</html>

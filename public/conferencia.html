@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Catálogo de Conferencias</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+    <nav>
+        <ul>
+            <li><a href="main.html">INICIO</a></li>
+            <li><a href="#">CATÁLOGOS</a>
+                <ul class="dropdown">
+                    <li><a href="usuarios.html">Usuarios</a></li>
+                    <li><a href="tipo_usuario.html">Tipos de Usuarios</a></li>
+                    <li><a href="evento.html">Eventos</a></li>
+                    <li><a href="sala.html">Salas</a></li>
+                    <li><a href="expositores.html">Expositores</a></li>
+                    <li><a href="actividades.html">Actividades</a></li>
+                </ul>
+            </li>
+            <li><a href="#">MOVIMIENTOS</a>
+                <ul class="dropdown">
+                    <li><a href="boleto.html">Boletos</a></li>
+                    <li><a href="vistas_stand.html">Vistas Stand</a></li>
+                    <li><a href="asistencias.html">Asistencias</a></li>
+                </ul>
+            </li>
+            <li><a href="#">REPORTES</a>
+                <ul class="dropdown">
+                    <li><a href="asistencia_sala.html">Asistencia por sala</a></li>
+                    <li><a href="ranking_expositores.html">Ranking expositores</a></li>
+                    <li><a href="tiempo_conferencias.html">Tiempo en conferencias</a></li>
+                    <li><a href="participacion_conferencias.html">Participación</a></li>
+                    <li><a href="boletos_vendidos.html">Boletos vendidos</a></li>
+                </ul>
+            </li>
+        </ul>
+    </nav>
+    <div class="user-container">
+        <span id="welcome"></span>
+        <button id="logoutBtnNav">Cerrar sesión</button>
+    </div>
+</header>
+
+<main class="form-container">
+    <h1 class="form-title">Catálogo: Conferencias</h1>
+
+    <div class="tabs">
+        <a id="tab-registro" class="tab-link active">Registro</a>
+        <a id="tab-consulta" class="tab-link">Consulta</a>
+    </div>
+
+    <div id="content-registro" class="tab-content active">
+        <form id="form-conferencia">
+            <div class="form-group">
+                <label for="descripcion" class="required-field">Título de la Conferencia</label>
+                <input type="text" id="descripcion" placeholder="Ej: Inteligencia Artificial en la Educación" required>
+                <span class="validation-message">Este campo es obligatorio</span>
+            </div>
+            
+            <div class="form-group">
+                <label for="id_sala" class="required-field">Sala Asignada</label>
+                <select id="id_sala" required>
+                    <option value="">Cargando salas disponibles...</option>
+                </select>
+                <span class="validation-message">Seleccione una sala</span>
+            </div>
+            
+            <div class="form-group">
+                <label for="fecha_inicio" class="required-field">Fecha y Hora de Inicio</label>
+                <input type="datetime-local" id="fecha_inicio" required>
+                <span class="validation-message">Seleccione fecha y hora</span>
+            </div>
+            
+            <div class="form-group">
+                <label for="fecha_final" class="required-field">Fecha y Hora de Finalización</label>
+                <input type="datetime-local" id="fecha_final" required>
+                <span class="validation-message">Seleccione fecha y hora</span>
+            </div>
+            
+            <div class="form-actions">
+                <button type="submit">Programar Conferencia</button>
+            </div>
+        </form>
+    </div>
+
+    <div id="content-consulta" class="tab-content">
+        <div class="form-actions">
+            <button id="btn-consultar">Consultar Conferencias</button>
+            <button id="btn-ocultar" class="secondary" style="display:none;">Ocultar Lista</button>
+        </div>
+        
+        <table class="consulta-table" id="tabla-conferencias" style="display:none;">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Conferencia</th>
+                    <th>Sala</th>
+                    <th>Inicio</th>
+                    <th>Final</th>
+                </tr>
+            </thead>
+            <tbody id="tbody-conferencias"></tbody>
+        </table>
+        <div id="pagination-container" class="pagination" style="display: none;">
+            <button id="prev-page">Anterior</button>
+            <span id="page-info"></span>
+            <button id="next-page">Siguiente</button>
+        </div>
+    </div>
+
+    <script>
+        // Elementos del DOM
+        const form = document.getElementById('form-conferencia');
+        const btnConsultar = document.getElementById('btn-consultar');
+        const tabla = document.getElementById('tabla-conferencias');
+        const tbody = document.getElementById('tbody-conferencias');
+        const selectSala = document.getElementById('id_sala');
+        const btnOcultar = document.getElementById('btn-ocultar');
+
+        // Nuevas variables para la paginación
+        const paginationContainer = document.getElementById('pagination-container');
+        const prevButton = document.getElementById('prev-page');
+        const nextButton = document.getElementById('next-page');
+        const pageInfo = document.getElementById('page-info');
+
+        const ITEMS_PER_PAGE = 5;
+        let currentPage = 1;
+        let totalPages = 0;
+
+        // Manejo de pestañas
+        const tabLinks = document.querySelectorAll('.tab-link');
+        const tabContents = document.querySelectorAll('.tab-content');
+
+        tabLinks.forEach(link => {
+            link.addEventListener('click', () => {
+                tabLinks.forEach(t => t.classList.remove('active'));
+                tabContents.forEach(c => c.classList.remove('active'));
+
+                link.classList.add('active');
+                const contentId = link.id.replace('tab-', 'content-');
+                document.getElementById(contentId).classList.add('active');
+            });
+        });
+
+        // Cargar opciones de salas al iniciar
+        function cargarSalas() {
+            fetch('http://localhost:3000/api/sala')
+                .then(res => res.json())
+                .then(data => {
+                    selectSala.innerHTML = '<option value="">Seleccione una sala</option>';
+                    if (data.length === 0) {
+                        const option = document.createElement('option');
+                        option.value = '';
+                        option.textContent = 'No hay salas disponibles';
+                        selectSala.appendChild(option);
+                        selectSala.disabled = true;
+                        alert("⚠️ No hay salas registradas. Por favor registre al menos una primero.");
+                    } else {
+                        data.forEach(sala => {
+                            const option = document.createElement('option');
+                            option.value = sala.id;
+                            option.textContent = `${sala.descripcion} (Cap: ${sala.capacidad}) - ${sala.nombre_evento || 'Sin evento'}`;
+                            selectSala.appendChild(option);
+                        });
+                    }
+                })
+                .catch(err => {
+                    console.error("Error cargando salas:", err);
+                    selectSala.innerHTML = '<option value="">Error al cargar salas</option>';
+                });
+        }
+
+        // Guardar nueva conferencia
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const nuevaConferencia = {
+                descripcion: document.getElementById('descripcion').value.trim(),
+                id_sala: document.getElementById('id_sala').value,
+                fecha_inicio: document.getElementById('fecha_inicio').value,
+                fecha_final: document.getElementById('fecha_final').value
+            };
+
+            // Validación de fechas
+            if (new Date(nuevaConferencia.fecha_final) <= new Date(nuevaConferencia.fecha_inicio)) {
+                alert("La fecha final debe ser posterior a la fecha de inicio");
+                return;
+            }
+
+            if (!nuevaConferencia.id_sala) {
+                alert("Por favor seleccione una sala");
+                return;
+            }
+
+            fetch('http://localhost:3000/api/conferencia', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(nuevaConferencia)
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    alert("❌ Error: " + data.error);
+                } else {
+                    alert(`✅ Conferencia programada correctamente (ID: ${data.id})`);
+                    form.reset();
+                    // Si estamos en consulta, actualizar
+                    if (document.getElementById('tab-consulta').classList.contains('active')) {
+                        btnConsultar.click();
+                    }
+                }
+            })
+            .catch(err => {
+                console.error("Error al guardar conferencia:", err);
+                alert("Error al conectar con el servidor");
+            });
+        });
+
+        // Consultar conferencias
+        // Función para cargar conferencias con paginación
+        async function cargarConferencias(page) {
+            try {
+                const res = await fetch(`http://localhost:3000/api/conferencias/paginacion?page=${page}&limit=${ITEMS_PER_PAGE}`, {
+                    credentials: 'include'
+                });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    console.error('Error al consultar conferencias:', data.error);
+                    alert('Error al cargar conferencias');
+                    return;
+                }
+
+                // Limpiar la tabla
+                tbody.innerHTML = '';
+
+                // Llenar la tabla con los datos
+                if (data.data.length > 0) {
+                    data.data.forEach(conferencia => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td>${conferencia.id}</td>
+                            <td>${conferencia.descripcion}</td>
+                            <td>${conferencia.nombre_sala}</td>
+                            <td>${formatFecha(conferencia.fecha_inicio)}</td>
+                            <td>${formatFecha(conferencia.fecha_final)}</td>
+                        `;
+                        tbody.appendChild(row);
+                    });
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="6">No se encontraron conferencias.</td></tr>';
+                }
+
+                // Actualizar la paginación
+                currentPage = data.page;
+                totalPages = Math.ceil(data.total / ITEMS_PER_PAGE);
+                pageInfo.textContent = `Página ${currentPage} de ${totalPages}`;
+                
+                prevButton.disabled = currentPage === 1;
+                nextButton.disabled = currentPage === totalPages;
+
+                // Mostrar la tabla y la paginación
+                tabla.style.display = 'table';
+                btnOcultar.style.display = 'inline-block';
+                paginationContainer.style.display = 'flex';
+
+            } catch (err) {
+                console.error("Error al consultar conferencias:", err);
+                alert("Error al cargar conferencias");
+            }
+        }
+
+        // Eventos de los botones de paginación
+        btnConsultar.addEventListener('click', () => {
+            currentPage = 1;
+            cargarConferencias(currentPage);
+        });
+
+        btnOcultar.addEventListener('click', () => {
+            tabla.style.display = 'none';
+            btnOcultar.style.display = 'none';
+            paginationContainer.style.display = 'none';
+        });
+
+        prevButton.addEventListener('click', () => {
+            if (currentPage > 1) {
+                cargarConferencias(currentPage - 1);
+            }
+        });
+
+        nextButton.addEventListener('click', () => {
+            if (currentPage < totalPages) {
+                cargarConferencias(currentPage + 1);
+            }
+        });
+        
+        // Inicializar al cargar la página
+        document.addEventListener('DOMContentLoaded', () => {
+            cargarSalas();
+            cargarExpositores();
+        });
+
+
+        // Ocultar tabla
+        btnOcultar.addEventListener('click', () => {
+            tabla.style.display = 'none';
+            btnOcultar.style.display = 'none';
+        });
+
+        // Función para formatear fechas
+        function formatFecha(fechaString) {
+            if (!fechaString) return 'N/A';
+            const fecha = new Date(fechaString);
+            return fecha.toLocaleString('es-MX', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        // Inicializar al cargar la página
+        document.addEventListener('DOMContentLoaded', cargarSalas);
+    </script>
+  
+</main>
+
+<footer>
+    <p>Derechos reservados © APEAJAL 2025</p>
+</footer>
+</body>
+<script>
+// Verificar sesión y permisos
+fetch("http://localhost:3000/api/session", {
+  credentials: "include"
+})
+.then(res => res.json())
+.then(data => {
+  if (!data.user) {
+    alert("No has iniciado sesión, redirigiendo...");
+    window.location.href = "login.html";
+    return;
+  }
+  
+  console.log("Sesión activa:", data.user);
+  document.getElementById("welcome").innerText = `${data.user.nombre} (${data.user.rol})`;
+  
+  // Verificar permisos según la página
+  const currentPage = window.location.pathname.split('/').pop();
+  const userRole = data.user.rol;
+  
+  // Definir permisos por rol
+  const permissions = {
+    'Administrador': ['main.html', 'usuarios.html', 'tipo_usuario.html', 'evento.html', 
+                     'sala.html', 'conferencia.html', 'expositores.html', 'actividades.html',
+                     'boleto.html', 'vistas_stand.html', 'asistencias.html'],
+    'Staff': ['main.html', 'boleto.html', 'asistencias.html'],
+    'Expositor': ['main.html', 'vistas_stand.html']
+  };
+  
+  // Redirigir si no tiene permisos
+  if (!permissions[userRole] || !permissions[userRole].includes(currentPage)) {
+    alert("No tienes permisos para acceder a esta página");
+    window.location.href = "main.html";
+  }
+});
+
+// Logout
+document.getElementById("logoutBtnNav").addEventListener("click", async () => {
+  await fetch("http://localhost:3000/api/logout", { method: "POST" });
+  sessionStorage.clear();
+  window.location.href = "login.html";
+});
+</script>
+</html>

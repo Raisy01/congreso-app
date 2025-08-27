@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Catálogo de Salas</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+    <nav>
+        <ul>
+            <li><a href="main.html">INICIO</a></li>
+            <li><a href="#">CATÁLOGOS</a>
+                <ul class="dropdown">
+                    <li><a href="usuarios.html">Usuarios</a></li>
+                    <li><a href="tipo_usuario.html">Tipos de Usuarios</a></li>
+                    <li><a href="evento.html">Eventos</a></li>
+                    <li><a href="conferencia.html">Conferencias</a></li>
+                    <li><a href="expositores.html">Expositores</a></li>
+                    <li><a href="actividades.html">Actividades</a></li>
+                </ul>
+            </li>
+            <li><a href="#">MOVIMIENTOS</a>
+                <ul class="dropdown">
+                    <li><a href="boleto.html">Boletos</a></li>
+                    <li><a href="vistas_stand.html">Vistas Stand</a></li>
+                    <li><a href="asistencias.html">Asistencias</a></li>
+                </ul>
+            </li>
+            <li><a href="#">REPORTES</a>
+                <ul class="dropdown">
+                    <li><a href="asistencia_sala.html">Asistencia por sala</a></li>
+                    <li><a href="ranking_expositores.html">Ranking expositores</a></li>
+                    <li><a href="tiempo_conferencias.html">Tiempo en conferencias</a></li>
+                    <li><a href="participacion_conferencias.html">Participación</a></li>
+                    <li><a href="boletos_vendidos.html">Boletos vendidos</a></li>
+                </ul>
+            </li>
+        </ul>
+    </nav>
+    <div class="user-container">
+        <span id="welcome"></span>
+        <button id="logoutBtnNav">Cerrar sesión</button>
+    </div>
+</header>
+
+<main class="form-container">
+    <h1 class="form-title">Catálogo: Salas</h1>
+
+    <div class="tabs">
+        <a id="tab-registro" class="tab-link active">Registro</a>
+        <a id="tab-consulta" class="tab-link">Consulta</a>
+    </div>
+
+    <div id="content-registro" class="tab-content active">
+        <form id="form-sala">
+            <div class="form-group">
+                <label for="descripcion" class="required-field">Nombre de la Sala</label>
+                <input type="text" id="descripcion" placeholder="Ej: Sala Principal, Auditorio A" required>
+                <span class="validation-message">Este campo es obligatorio</span>
+            </div>
+            
+            <div class="form-group">
+                <label for="capacidad" class="required-field">Capacidad Máxima</label>
+                <input type="number" id="capacidad" min="1" placeholder="Número de personas" required>
+                <span class="validation-message">Ingrese una capacidad válida</span>
+            </div>
+            
+            <div class="form-group">
+                <label for="id_evento" class="required-field">Evento Asociado</label>
+                <select id="id_evento" required>
+                    <option value="">Cargando eventos...</option>
+                </select>
+                <span class="validation-message">Seleccione un evento</span>
+            </div>
+            
+            <div class="form-actions">
+                <button type="submit">Guardar Sala</button>
+            </div>
+        </form>
+    </div>
+
+    <div id="content-consulta" class="tab-content">
+        <div class="form-actions">
+            <button id="btn-consultar">Consultar Salas</button>
+            <button id="btn-ocultar" class="secondary" style="display:none;">Ocultar Lista</button>
+        </div>
+        
+        <table class="consulta-table" id="tabla-salas" style="display:none;">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Sala</th>
+                    <th>Capacidad</th>
+                    <th>Evento Asociado</th>
+                </tr>
+            </thead>
+            <tbody id="tbody-salas"></tbody>
+        </table>
+    </div>
+
+    <script>
+        const form = document.getElementById('form-sala');
+        const btnConsultar = document.getElementById('btn-consultar');
+        const tabla = document.getElementById('tabla-salas');
+        const tbody = document.getElementById('tbody-salas');
+        const selectEvento = document.getElementById('id_evento');
+        const btnOcultar = document.getElementById('btn-ocultar');
+
+        // Código para las pestañas
+        const tabLinks = document.querySelectorAll('.tab-link');
+        const tabContents = document.querySelectorAll('.tab-content');
+
+        tabLinks.forEach(link => {
+            link.addEventListener('click', () => {
+                tabLinks.forEach(t => t.classList.remove('active'));
+                tabContents.forEach(c => c.classList.remove('active'));
+
+                link.classList.add('active');
+                const contentId = link.id.replace('tab-', 'content-');
+                document.getElementById(contentId).classList.add('active');
+            });
+        });
+
+        // Cargar opciones de eventos en el select
+        function cargarEventos() {
+            fetch('http://localhost:3000/api/evento')
+                .then(res => res.json())
+                .then(data => {
+                    selectEvento.innerHTML = '<option value="">Seleccione un evento</option>';
+                    data.forEach(e => {
+                        const option = document.createElement('option');
+                        option.value = e.id;
+                        option.textContent = `${e.descripcion} (ID: ${e.id})`;
+                        selectEvento.appendChild(option);
+                    });
+                })
+                .catch(err => {
+                    console.error("Error cargando eventos:", err);
+                    selectEvento.innerHTML = '<option value="">Error al cargar eventos</option>';
+                });
+        }
+
+        // Guardar nueva sala (INSERT)
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const nuevaSala = {
+                descripcion: document.getElementById('descripcion').value.trim(),
+                capacidad: parseInt(document.getElementById('capacidad').value),
+                id_evento: document.getElementById('id_evento').value
+            };
+
+            if (!nuevaSala.id_evento) {
+                alert("Por favor seleccione un evento");
+                return;
+            }
+
+            fetch('http://localhost:3000/api/sala', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(nuevaSala)
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    alert("❌ Error: " + data.error);
+                } else {
+                    alert('✅ Sala agregada correctamente con ID ' + data.id);
+                    form.reset();
+                    // Si estamos en consulta, actualizar
+                    if (document.getElementById('tab-consulta').classList.contains('active')) {
+                        btnConsultar.click();
+                    }
+                }
+            })
+            .catch(err => {
+                console.error("Error al guardar sala:", err);
+                alert("Error al conectar con el servidor");
+            });
+        });
+
+        // Consultar salas (SELECT)
+        btnConsultar.addEventListener('click', function() {
+            fetch('http://localhost:3000/api/sala')
+                .then(res => res.json())
+                .then(data => {
+                    tbody.innerHTML = '';
+                    if (data.length === 0) {
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = '<td colspan="4" style="text-align:center;">No hay salas registradas</td>';
+                        tbody.appendChild(tr);
+                    } else {
+                        data.forEach(s => {
+                            const tr = document.createElement('tr');
+                            tr.innerHTML = `
+                                <td>${s.id}</td>
+                                <td>${s.descripcion}</td>
+                                <td>${s.capacidad} personas</td>
+                                <td>${s.nombre_evento || `Evento ID: ${s.id_evento}`}</td>`;
+                            tbody.appendChild(tr);
+                        });
+                    }
+                    tabla.style.display = 'table';
+                    btnOcultar.style.display = 'inline-block';
+                })
+                .catch(err => {
+                    console.error("Error al consultar salas:", err);
+                    alert("Error al cargar salas");
+                });
+        });
+
+        // Ocultar tabla
+        btnOcultar.addEventListener('click', () => {
+            tabla.style.display = 'none';
+            btnOcultar.style.display = 'none';
+        });
+
+        // Inicializar al cargar la página
+        document.addEventListener('DOMContentLoaded', cargarEventos);
+    </script>
+</main>
+<footer>
+    <p>Derechos reservados © APEAJAL 2025</p>
+</footer>
+</body>
+<script>
+// Verificar sesión y permisos
+fetch("http://localhost:3000/api/session", {
+  credentials: "include"
+})
+.then(res => res.json())
+.then(data => {
+  if (!data.user) {
+    alert("No has iniciado sesión, redirigiendo...");
+    window.location.href = "login.html";
+    return;
+  }
+  
+  console.log("Sesión activa:", data.user);
+  document.getElementById("welcome").innerText = `${data.user.nombre} (${data.user.rol})`;
+  
+  // Verificar permisos según la página
+  const currentPage = window.location.pathname.split('/').pop();
+  const userRole = data.user.rol;
+  
+  // Definir permisos por rol
+  const permissions = {
+    'Administrador': ['main.html', 'usuarios.html', 'tipo_usuario.html', 'evento.html', 
+                     'sala.html', 'conferencia.html', 'expositores.html', 'actividades.html',
+                     'boleto.html', 'vistas_stand.html', 'asistencias.html'],
+    'Staff': ['main.html', 'boleto.html', 'asistencias.html'],
+    'Expositor': ['main.html', 'vistas_stand.html']
+  };
+  
+  // Redirigir si no tiene permisos
+  if (!permissions[userRole] || !permissions[userRole].includes(currentPage)) {
+    alert("No tienes permisos para acceder a esta página");
+    window.location.href = "main.html";
+  }
+});
+
+// Logout
+document.getElementById("logoutBtnNav").addEventListener("click", async () => {
+  await fetch("http://localhost:3000/api/logout", { method: "POST" });
+  sessionStorage.clear();
+  window.location.href = "login.html";
+});
+</script>
+</html>
